@@ -1,5 +1,6 @@
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -15,17 +16,17 @@ Future<void> main() async {
   runApp(const OurBudgetApp());
 }
 
-Color _bg = Color(0xFF090F1D);
-Color _surface = Color(0xFF111B2D);
-Color _surface2 = Color(0xFF17243A);
-Color _gold = Color(0xFFD8B36A);
-Color _goldSoft = Color(0xFF9D7C43);
-Color _text = Color(0xFFF3F1EC);
-Color _muted = Color(0xFF8D9AAF);
-Color _line = Color(0xFF26344A);
-Color _green = Color(0xFF79B89B);
-Color _red = Color(0xFFD98787);
-Color _heroStart = Color(0xFF1C1D21);
+Color _bg = const Color(0xFF090F1D);
+Color _surface = const Color(0xFF111B2D);
+Color _surface2 = const Color(0xFF17243A);
+Color _gold = const Color(0xFFD8B36A);
+Color _goldSoft = const Color(0xFF9D7C43);
+Color _text = const Color(0xFFF3F1EC);
+Color _muted = const Color(0xFF8D9AAF);
+Color _line = const Color(0xFF26344A);
+Color _green = const Color(0xFF79B89B);
+Color _red = const Color(0xFFD98787);
+Color _heroStart = const Color(0xFF1C1D21);
 
 const List<String> _expenseCategories = ['Продукты', 'Кафе и рестораны', 'Доставка еды', 'Такси', 'Общественный транспорт', 'Автомобиль', 'Топливо', 'Жильё', 'Аренда', 'Коммунальные услуги', 'Интернет и связь', 'Покупки', 'Одежда и обувь', 'Дом и быт', 'Здоровье', 'Аптека', 'Спорт', 'Красота и уход', 'Развлечения', 'Кино и мероприятия', 'Путешествия', 'Подписки', 'Образование', 'Подарки', 'Питомцы', 'Переводы', 'Другое'];
 
@@ -148,7 +149,7 @@ class _OurBudgetAppState extends State<OurBudgetApp>
         fillColor: _bg,
         labelStyle: TextStyle(color: _muted),
         hintStyle: TextStyle(color: _muted),
-        contentPadding: EdgeInsets.symmetric(horizontal: 15, vertical: 15),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
           borderSide: BorderSide(color: _line),
@@ -169,7 +170,7 @@ class _OurBudgetAppState extends State<OurBudgetApp>
     final selected = await showDialog<ThemeMode>(
       context: dialogContext,
       builder: (context) => SimpleDialog(
-        title: Text('Оформление'),
+        title: const Text('Оформление'),
         children: [
           _themeOption(context, 'Obsidian', 'Тёмная тема', ThemeMode.dark),
           _themeOption(context, 'Ivory', 'Светлая тема', ThemeMode.light),
@@ -191,12 +192,12 @@ class _OurBudgetAppState extends State<OurBudgetApp>
             _themeMode == mode ? Icons.radio_button_checked : Icons.radio_button_off,
             color: _themeMode == mode ? _gold : _muted,
           ),
-          SizedBox(width: 12),
+          const SizedBox(width: 12),
           Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: TextStyle(fontWeight: FontWeight.w600)),
-              SizedBox(height: 3),
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 3),
               Text(subtitle, style: TextStyle(color: _muted, fontSize: 12)),
             ],
           )),
@@ -691,66 +692,87 @@ class _AuthPageState extends State<AuthPage> {
     );
   }
 }
+
 class Expense {
   Expense({
+    String? id,
     required this.title,
     required this.category,
     required this.amount,
     required this.owner,
     required this.date,
-  });
+    DateTime? updatedAt,
+  })  : id = id ?? const Uuid().v4(),
+        updatedAt = updatedAt ?? DateTime.now();
 
+  final String id;
   final String title;
   final String category;
   final double amount;
   final String owner;
   final DateTime date;
+  final DateTime updatedAt;
 
   Map<String, dynamic> toJson() => {
-    'title': title,
-    'category': category,
-    'amount': amount,
-    'owner': owner,
-    'date': date.toIso8601String(),
-  };
+        'id': id,
+        'title': title,
+        'category': category,
+        'amount': amount,
+        'owner': owner,
+        'date': date.toIso8601String(),
+        'updatedAt': updatedAt.toIso8601String(),
+      };
 
   factory Expense.fromJson(Map<String, dynamic> json) => Expense(
-    title: json['title'] as String,
-    category: json['category'] as String,
-    amount: (json['amount'] as num).toDouble(),
-    owner: json['owner'] as String,
-    date: DateTime.parse(json['date'] as String),
-  );
+        id: json['id'] as String?,
+        title: json['title'] as String,
+        category: json['category'] as String,
+        amount: (json['amount'] as num).toDouble(),
+        owner: json['owner'] as String,
+        date: DateTime.parse(json['date'] as String),
+        updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
+      );
 }
+
 class Income {
   Income({
+    String? id,
     required this.title,
     required this.amount,
     required this.owner,
     required this.date,
-  });
+    DateTime? updatedAt,
+  })  : id = id ?? const Uuid().v4(),
+        updatedAt = updatedAt ?? DateTime.now();
 
+  final String id;
   final String title;
   final double amount;
   final String owner;
   final DateTime date;
+  final DateTime updatedAt;
 
   Map<String, dynamic> toJson() => {
-    'title': title,
-    'amount': amount,
-    'owner': owner,
-    'date': date.toIso8601String(),
-  };
+        'id': id,
+        'title': title,
+        'amount': amount,
+        'owner': owner,
+        'date': date.toIso8601String(),
+        'updatedAt': updatedAt.toIso8601String(),
+      };
 
   factory Income.fromJson(Map<String, dynamic> json) => Income(
-    title: json['title'] as String,
-    amount: (json['amount'] as num).toDouble(),
-    owner: json['owner'] as String,
-    date: DateTime.parse(json['date'] as String),
-  );
+        id: json['id'] as String?,
+        title: json['title'] as String,
+        amount: (json['amount'] as num).toDouble(),
+        owner: json['owner'] as String,
+        date: DateTime.parse(json['date'] as String),
+        updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
+      );
 }
+
 class HomePage extends StatefulWidget {
-  HomePage({
+  const HomePage({
   super.key,
   required this.onThemePressed,
   required this.householdId,
@@ -764,83 +786,357 @@ final String householdId;
 }
 
 class _HomePageState extends State<HomePage> {
-@override
+  RealtimeChannel? _operationsChannel;
+
+  @override
   void initState() {
     super.initState();
-    _loadExpenses();
-    _loadIncomes();
+
+    _operationsChannel = Supabase.instance.client
+        .channel('operations-household-${widget.householdId}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'operations',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'household_id',
+            value: widget.householdId,
+          ),
+          callback: (payload) {
+            _loadOperations();
+          },
+        )
+        .subscribe();
+
+    _loadOperations();
   }
 
-  Future<void> _loadExpenses() async {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString('ourbudget_expenses');
+  
+Map<String, dynamic> _operationToRow({
+  required String id,
+  required String type,
+  required String title,
+  required String? category,
+  required double amount,
+  required String owner,
+  required DateTime date,
+  required DateTime updatedAt,
+}) {
+  return {
+    'id': id,
+    'household_id': widget.householdId,
+    'created_by': Supabase.instance.client.auth.currentUser!.id,
+    'type': type,
+    'title': title,
+    'category': category,
+    'amount': amount,
+    'owner': owner,
+    'operation_date': date.toIso8601String().split('T').first,
+    'updated_at': updatedAt.toUtc().toIso8601String(),
+  };
+}
 
-    if (saved == null) {
-      await _saveExpenses();
-      return;
-    }
 
-    try {
-      final decoded = jsonDecode(saved) as List<dynamic>;
-      final loaded = decoded
+Future<void> _upsertOperation(Map<String, dynamic> row) async {
+  await Supabase.instance.client
+      .from('operations')
+      .upsert(row, onConflict: 'id');
+}
+
+String get _deletedOperationsKey =>
+    'ourbudget_deleted_operations_${widget.householdId}';
+
+Future<Map<String, String>> _loadDeletedOperations(
+    SharedPreferences prefs) async {
+  final saved = prefs.getString(_deletedOperationsKey);
+
+  if (saved == null) return {};
+
+  try {
+    return Map<String, String>.from(jsonDecode(saved) as Map);
+  } catch (error) {
+    debugPrint('Ошибка чтения удалённых операций: $error');
+    return {};
+  }
+}
+
+Future<void> _saveDeletedOperations(
+    Map<String, String> deletedOperations) async {
+  final prefs = await SharedPreferences.getInstance();
+
+  await prefs.setString(
+    _deletedOperationsKey,
+    jsonEncode(deletedOperations),
+  );
+}
+
+Future<bool> _deleteOperation(String id) async {
+  final prefs = await SharedPreferences.getInstance();
+  final deletedOperations = await _loadDeletedOperations(prefs);
+
+  final deletedAt = DateTime.now().toUtc().toIso8601String();
+
+  deletedOperations[id] = deletedAt;
+
+  await _saveDeletedOperations(deletedOperations);
+
+  try {
+    await Supabase.instance.client
+        .from('operations')
+        .update({'deleted_at': deletedAt})
+        .eq('id', id)
+        .eq('household_id', widget.householdId);
+  } catch (error) {
+    debugPrint('Удаление сохранено локально, синхронизация позже: $error');
+  }
+
+  return true;
+}
+Future<void> _loadOperations() async {
+  final prefs = await SharedPreferences.getInstance();
+
+  List<Expense> loadedExpenses = [];
+  List<Income> loadedIncomes = [];
+
+    final savedExpenses = prefs.getString('ourbudget_expenses_${widget.householdId}');
+      final savedIncomes = prefs.getString('ourbudget_incomes_${widget.householdId}');
+
+  try {
+    if (savedExpenses != null) {
+      loadedExpenses = (jsonDecode(savedExpenses) as List)
           .map((item) => Expense.fromJson(item as Map<String, dynamic>))
           .toList();
-
-      if (!mounted) return;
-
-      setState(() {
-        expenses
-          ..clear()
-          ..addAll(loaded);
-      });
-    } catch (error) {
-      debugPrint('Ошибка загрузки расходов: $error');
-    }
-  }
-
-Future<void> _loadIncomes() async {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString('ourbudget_incomes');
-
-    if (saved == null) {
-      await _saveIncomes();
-      return;
     }
 
-    try {
-      final decoded = jsonDecode(saved) as List<dynamic>;
-      final loaded = decoded
+    if (savedIncomes != null) {
+      loadedIncomes = (jsonDecode(savedIncomes) as List)
           .map((item) => Income.fromJson(item as Map<String, dynamic>))
           .toList();
+    }
+  } catch (error) {
+    debugPrint('Ошибка чтения локальных операций: $error');
+  }
 
-      if (!mounted) return;
+  
+  try {
+    final deletedOperations = await _loadDeletedOperations(prefs);
 
-      setState(() {
-        incomes
-          ..clear()
-          ..addAll(loaded);
-      });
+for (final entry in deletedOperations.entries) {
+  try {
+    await Supabase.instance.client
+        .from('operations')
+        .update({'deleted_at': entry.value})
+        .eq('id', entry.key)
+        .eq('household_id', widget.householdId);
+  } catch (error) {
+    debugPrint('Ошибка повторной синхронизации удаления: $error');
+  }
+}
+final response = await Supabase.instance.client
+        .from('operations')
+        .select()
+        .eq('household_id', widget.householdId);
+
+    final rows = List<Map<String, dynamic>>.from(response);
+
+    
+final mergedExpenses = <String, Expense>{};
+    final mergedIncomes = <String, Income>{};
+
+    for (final row in rows) {
+  final rowId = row['id'] as String;
+  final deletedAt = row['deleted_at'] as String?;
+
+  if (deletedAt != null) {
+    deletedOperations[rowId] = deletedAt;
+    continue;
+  }
+
+  if (deletedOperations.containsKey(rowId)) {
+    continue;
+  }
+
+  final date = DateTime.parse(row['operation_date'] as String);
+
+      if (row['type'] == 'expense') {
+        final expense = Expense(
+          id: row['id'] as String,
+          title: row['title'] as String,
+          category: (row['category'] as String?) ?? 'Другое',
+          amount: (row['amount'] as num).toDouble(),
+          owner: row['owner'] as String,
+          date: date,
+          updatedAt: DateTime.tryParse(row['updated_at'] as String? ?? ''),
+        );
+        mergedExpenses[expense.id] = expense;
+      } else if (row['type'] == 'income') {
+        final income = Income(
+          id: row['id'] as String,
+          title: row['title'] as String,
+          amount: (row['amount'] as num).toDouble(),
+          owner: row['owner'] as String,
+          date: date,
+          updatedAt: DateTime.tryParse(row['updated_at'] as String? ?? ''),
+        );
+        mergedIncomes[income.id] = income;
+      }
+    }
+
+    await _saveDeletedOperations(deletedOperations);
+final missingRows = <Map<String, dynamic>>[];
+
+    
+for (final expense in loadedExpenses) {
+  if (deletedOperations.containsKey(expense.id)) {
+    continue;
+  }
+  final cloudExpense = mergedExpenses[expense.id];
+
+  if (cloudExpense == null ||
+      expense.updatedAt.isAfter(cloudExpense.updatedAt)) {
+    mergedExpenses[expense.id] = expense;
+
+    missingRows.add(_operationToRow(
+      id: expense.id,
+      type: 'expense',
+      title: expense.title,
+      category: expense.category,
+      amount: expense.amount,
+      owner: expense.owner,
+      date: expense.date,
+      updatedAt: expense.updatedAt,
+    ));
+  }
+}
+
+
+    
+for (final income in loadedIncomes) {
+  if (deletedOperations.containsKey(income.id)) {
+    continue;
+  }
+  final cloudIncome = mergedIncomes[income.id];
+
+  if (cloudIncome == null ||
+      income.updatedAt.isAfter(cloudIncome.updatedAt)) {
+    mergedIncomes[income.id] = income;
+
+    missingRows.add(_operationToRow(
+      id: income.id,
+      type: 'income',
+      title: income.title,
+      category: null,
+      amount: income.amount,
+      owner: income.owner,
+      date: income.date,
+      updatedAt: income.updatedAt,
+    ));
+  }
+}
+
+
+    if (missingRows.isNotEmpty) {
+      try {
+        await Supabase.instance.client
+            .from('operations')
+            .upsert(missingRows, onConflict: 'id');
+      } catch (error) {
+        debugPrint('Ошибка отправки локальных операций: $error');
+      }
+    }
+
+    loadedExpenses = mergedExpenses.values.toList();
+    loadedIncomes = mergedIncomes.values.toList();
+  } catch (error) {
+    debugPrint('Ошибка синхронизации с Supabase: $error');
+  }
+
+
+  await prefs.setString(
+    'ourbudget_expenses_${widget.householdId}',
+    jsonEncode(loadedExpenses.map((e) => e.toJson()).toList()),
+  );
+
+  await prefs.setString(
+    'ourbudget_incomes_${widget.householdId}',
+    jsonEncode(loadedIncomes.map((e) => e.toJson()).toList()),
+  );
+
+  if (!mounted) return;
+
+  setState(() {
+    expenses
+      ..clear()
+      ..addAll(loadedExpenses);
+
+    incomes
+      ..clear()
+      ..addAll(loadedIncomes);
+  });
+}
+
+ 
+  Future<void> _saveExpenses() async {
+    final prefs = await SharedPreferences.getInstance();
+final deletedOperations = await _loadDeletedOperations(prefs);
+
+    await prefs.setString(
+      'ourbudget_expenses_${widget.householdId}',
+      jsonEncode(expenses.map((expense) => expense.toJson()).toList()),
+    );
+
+    try {
+      for (final expense in expenses) {
+if (deletedOperations.containsKey(expense.id)) {
+  continue;
+}
+        await _upsertOperation(_operationToRow(
+          id: expense.id,
+          type: 'expense',
+          title: expense.title,
+          category: expense.category,
+          amount: expense.amount,
+          owner: expense.owner,
+          date: expense.date,
+          updatedAt: expense.updatedAt,
+        ));
+      }
     } catch (error) {
-      debugPrint('Ошибка загрузки доходов: $error');
+      debugPrint('Ошибка отправки расходов в Supabase: $error');
     }
   }
 
-  Future<void> _saveExpenses() async {
+  Future<void> _saveIncomes() async {
     final prefs = await SharedPreferences.getInstance();
+final deletedOperations = await _loadDeletedOperations(prefs);
 
     await prefs.setString(
-      'ourbudget_expenses',
-      jsonEncode(expenses.map((expense) => expense.toJson()).toList()),
-    );
-  }
-Future<void> _saveIncomes() async {
-    final prefs = await SharedPreferences.getInstance();
-
-    await prefs.setString(
-      'ourbudget_incomes',
+      'ourbudget_incomes_${widget.householdId}',
       jsonEncode(incomes.map((income) => income.toJson()).toList()),
     );
+
+    try {
+      for (final income in incomes) {
+if (deletedOperations.containsKey(income.id)) {
+  continue;
+}
+        await _upsertOperation(_operationToRow(
+          id: income.id,
+          type: 'income',
+          title: income.title,
+          category: null,
+          amount: income.amount,
+          owner: income.owner,
+          date: income.date,
+          updatedAt: income.updatedAt,
+        ));
+      }
+    } catch (error) {
+      debugPrint('Ошибка отправки доходов в Supabase: $error');
+    }
   }
+
   DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
 int tab = 0;
 String operationFilter = 'Все';
@@ -907,7 +1203,7 @@ String operationFilter = 'Все';
     String category = editingExpense?.category ?? 'Другое';
     DateTime date = editingExpense?.date ?? DateTime.now();
 
-    final categories = _expenseCategories;
+    const categories = _expenseCategories;
 
     final result = await showDialog<Expense>(
       context: context,
@@ -921,7 +1217,7 @@ String operationFilter = 'Все';
           ),
           title: Text(
             (editingExpense == null ? 'Новый расход' : 'Редактирование расхода'),
-            style: TextStyle(fontWeight: FontWeight.w700),
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           content: SizedBox(
             width: 420,
@@ -932,24 +1228,24 @@ String operationFilter = 'Все';
                   TextField(
                     controller: titleController,
                     autofocus: true,
-                    decoration: InputDecoration(
+                    decoration: const InputDecoration(
                       labelText: 'На что потратили',
                       prefixIcon: Icon(Icons.edit_outlined),
                     ),
                   ),
-                  SizedBox(height: 13),
+                  const SizedBox(height: 13),
                   TextField(
                     controller: amountController,
-                    keyboardType: TextInputType.numberWithOptions(
+                    keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    decoration: InputDecoration(
+                    decoration: const InputDecoration(
                       labelText: 'Сумма',
                       suffixText: '₽',
                       prefixIcon: Icon(Icons.payments_outlined),
                     ),
                   ),
-                  SizedBox(height: 13),
+                  const SizedBox(height: 13),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
@@ -961,11 +1257,11 @@ String operationFilter = 'Все';
                       ),
                     ),
                   ),
-                  SizedBox(height: 9),
+                  const SizedBox(height: 9),
                   GridView.count(
                     crossAxisCount: 2,
                     shrinkWrap: true,
-                    physics: NeverScrollableScrollPhysics(),
+                    physics: const NeverScrollableScrollPhysics(),
                     padding: EdgeInsets.zero,
                     crossAxisSpacing: 8,
                     mainAxisSpacing: 8,
@@ -976,9 +1272,9 @@ String operationFilter = 'Все';
                         borderRadius: BorderRadius.circular(12),
                         onTap: () => refreshDialog(() => category = item),
                         child: Container(
-                          padding: EdgeInsets.symmetric(horizontal: 10),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
                           decoration: BoxDecoration(
-                            color: selected ? _gold.withOpacity(0.13) : _surface,
+                            color: selected ? _gold.withValues(alpha: 0.13) : _surface,
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(color: selected ? _gold : _line),
                           ),
@@ -986,7 +1282,7 @@ String operationFilter = 'Все';
                             children: [
                               Icon(_categoryIcon(item),
                                 color: selected ? _gold : _muted, size: 18),
-                              SizedBox(width: 8),
+                              const SizedBox(width: 8),
                               Expanded(
                                 child: Text(item,
                                   maxLines: 1,
@@ -1001,14 +1297,14 @@ String operationFilter = 'Все';
                       );
                     }).toList(),
                   ),
-                  SizedBox(height: 16),
+                  const SizedBox(height: 16),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text('Кто оплатил',
                       style: TextStyle(color: _muted, fontSize: 12,
                         fontWeight: FontWeight.w600)),
                   ),
-                  SizedBox(height: 8),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
@@ -1019,7 +1315,7 @@ String operationFilter = 'Все';
                           onTap: () => refreshDialog(() => owner = 'Я'),
                         ),
                       ),
-                      SizedBox(width: 10),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: _payerOption(
                           label: 'Девушка',
@@ -1030,14 +1326,14 @@ String operationFilter = 'Все';
                       ),
                     ],
                   ),
-                  SizedBox(height: 8),
-                  SizedBox(height: 8),
+                  const SizedBox(height: 8),
+                  const SizedBox(height: 8),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(
                       Icons.calendar_today_outlined, color: _gold,
                     ),
-                    title: Text('Дата покупки'),
+                    title: const Text('Дата покупки'),
                     subtitle: Text(dateLabel(date)),
                     trailing: Icon(Icons.chevron_right, color: _muted),
                     onTap: () async {
@@ -1059,7 +1355,7 @@ String operationFilter = 'Все';
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: Text('Отмена'),
+              child: const Text('Отмена'),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -1077,6 +1373,7 @@ String operationFilter = 'Все';
                 Navigator.pop(
                   dialogContext,
                   Expense(
+                    id: editingExpense?.id,
                     title: titleController.text.trim(),
                     category: category,
                     amount: value,
@@ -1133,10 +1430,10 @@ Future<void> addIncome({Income? editingIncome}) async {
             side: BorderSide(color: _line),
           ),
           title: Text(
-            editingIncome == null
-                ? 'Новый доход'
-                : 'Редактирование дохода',
-            style: TextStyle(fontWeight: FontWeight.w700),
+  editingIncome == null
+      ? 'Новый доход'
+      : 'Редактирование дохода',
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           content: SizedBox(
             width: 420,
@@ -1146,24 +1443,24 @@ Future<void> addIncome({Income? editingIncome}) async {
                 TextField(
                   controller: titleController,
                   autofocus: true,
-                  decoration: InputDecoration(
-                    labelText: 'Источник дохода',
-                    prefixIcon: Icon(Icons.edit_outlined),
-                  ),
+                  decoration: const InputDecoration(
+  labelText: 'Источник дохода',
+  prefixIcon: Icon(Icons.edit_outlined),
+),
                 ),
-                SizedBox(height: 13),
+                const SizedBox(height: 13),
                 TextField(
                   controller: amountController,
-                  keyboardType: TextInputType.numberWithOptions(
+                  keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  decoration: InputDecoration(
+                  decoration: const InputDecoration(
                     labelText: 'Сумма',
                     suffixText: '₽',
                     prefixIcon: Icon(Icons.payments_outlined),
                   ),
                 ),
-                SizedBox(height: 16),
+                const SizedBox(height: 16),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
@@ -1175,7 +1472,7 @@ Future<void> addIncome({Income? editingIncome}) async {
                     ),
                   ),
                 ),
-                SizedBox(height: 8),
+                const SizedBox(height: 8),
                 Row(
                   children: [
                     Expanded(
@@ -1186,7 +1483,7 @@ Future<void> addIncome({Income? editingIncome}) async {
                         onTap: () => refreshDialog(() => owner = 'Я'),
                       ),
                     ),
-                    SizedBox(width: 10),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: _payerOption(
                         label: 'Девушка',
@@ -1198,14 +1495,14 @@ Future<void> addIncome({Income? editingIncome}) async {
                     ),
                   ],
                 ),
-                SizedBox(height: 8),
+                const SizedBox(height: 8),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(
                     Icons.calendar_today_outlined,
                     color: _gold,
                   ),
-                  title: Text('Дата получения'),
+                  title: const Text('Дата получения'),
                   subtitle: Text(dateLabel(date)),
                   trailing: Icon(
                     Icons.chevron_right,
@@ -1230,7 +1527,7 @@ Future<void> addIncome({Income? editingIncome}) async {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: Text('Отмена'),
+              child: const Text('Отмена'),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -1253,6 +1550,7 @@ Future<void> addIncome({Income? editingIncome}) async {
                 Navigator.pop(
                   dialogContext,
                   Income(
+                    id: editingIncome?.id,
                     title: titleController.text.trim(),
                     amount: value,
                     owner: owner,
@@ -1261,10 +1559,10 @@ Future<void> addIncome({Income? editingIncome}) async {
                 );
               },
               child: Text(
-                editingIncome == null
-                    ? 'Добавить'
-                    : 'Сохранить изменения',
-              ),
+  editingIncome == null
+      ? 'Добавить'
+      : 'Сохранить изменения',
+),
             ),
           ],
         ),
@@ -1321,8 +1619,8 @@ Future<void> addIncome({Income? editingIncome}) async {
                   backgroundColor: _gold,
                   foregroundColor: _bg,
                   elevation: 5,
-                  icon: Icon(Icons.add_rounded),
-                  label: Text(
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text(
                     'Добавить расход',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
@@ -1333,14 +1631,14 @@ Future<void> addIncome({Income? editingIncome}) async {
                         showModalBottomSheet(
                           context: context,
                           backgroundColor: _surface2,
-                          shape: RoundedRectangleBorder(
+                          shape: const RoundedRectangleBorder(
                             borderRadius: BorderRadius.vertical(
                               top: Radius.circular(22),
                             ),
                           ),
                           builder: (context) => SafeArea(
                             child: Padding(
-                              padding: EdgeInsets.all(20),
+                              padding: const EdgeInsets.all(20),
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -1381,8 +1679,8 @@ Future<void> addIncome({Income? editingIncome}) async {
                       backgroundColor: _gold,
                       foregroundColor: _bg,
                       elevation: 5,
-                      icon: Icon(Icons.add_rounded),
-                      label: Text(
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text(
                         'Добавить операцию',
                         style: TextStyle(fontWeight: FontWeight.w700),
                       ),
@@ -1400,7 +1698,7 @@ Future<void> addIncome({Income? editingIncome}) async {
         color: _surface,
         border: Border(right: BorderSide(color: _line)),
       ),
-      padding: EdgeInsets.fromLTRB(18, 24, 18, 18),
+      padding: const EdgeInsets.fromLTRB(18, 24, 18, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1421,7 +1719,7 @@ Future<void> addIncome({Income? editingIncome}) async {
                   color: _bg, size: 21,
                 ),
               ),
-              SizedBox(width: 11),
+              const SizedBox(width: 11),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1443,16 +1741,16 @@ Future<void> addIncome({Income? editingIncome}) async {
               ),
             ],
           ),
-          SizedBox(height: 42),
-          _SectionLabel('МЕНЮ'),
-          SizedBox(height: 12),
+          const SizedBox(height: 42),
+          const _SectionLabel('МЕНЮ'),
+          const SizedBox(height: 12),
           _navItem(0, Icons.grid_view_rounded, 'Главная'),
           _navItem(1, Icons.receipt_long_rounded, 'Операции'),
           _navItem(2, Icons.insert_chart_outlined_rounded, 'Статистика'),
           _navItem(3, Icons.description_outlined, 'Отчёты'),
-          Spacer(),
+          const Spacer(),
           Container(
-            padding: EdgeInsets.all(14),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: _bg, borderRadius: BorderRadius.circular(15),
               border: Border.all(color: _line),
@@ -1460,7 +1758,7 @@ Future<void> addIncome({Income? editingIncome}) async {
             child: Row(
               children: [
                 Icon(Icons.lock_outline, color: _gold, size: 18),
-                SizedBox(width: 9),
+                const SizedBox(width: 9),
                 Expanded(
                   child: Text(
                     'Ваш общий бюджет\nв одном месте',
@@ -1472,7 +1770,7 @@ Future<void> addIncome({Income? editingIncome}) async {
               ],
             ),
           ),
-          SizedBox(height: 12),
+          const SizedBox(height: 12),
           Text(
             'Версия прототипа 0.2',
             style: TextStyle(color: _muted, fontSize: 10),
@@ -1485,13 +1783,13 @@ Future<void> addIncome({Income? editingIncome}) async {
   Widget _navItem(int index, IconData icon, String label) {
     final selected = tab == index;
     return Padding(
-      padding: EdgeInsets.only(bottom: 5),
+      padding: const EdgeInsets.only(bottom: 5),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: () => setState(() => tab = index),
         child: AnimatedContainer(
-          duration: Duration(milliseconds: 160),
-          padding: EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
           decoration: BoxDecoration(
             color: selected ? _gold.withValues(alpha: 0.12) : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
@@ -1502,7 +1800,7 @@ Future<void> addIncome({Income? editingIncome}) async {
           child: Row(
             children: [
               Icon(icon, size: 19, color: selected ? _gold : _muted),
-              SizedBox(width: 12),
+              const SizedBox(width: 12),
               Text(
                 label,
                 style: TextStyle(
@@ -1597,8 +1895,8 @@ Widget _topBar(bool desktop) {
                 color: _gold, size: 18,
               ),
             ),
-            SizedBox(width: 10),
-            Text(
+            const SizedBox(width: 10),
+            const Text(
               'OurBudget',
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
             ),
@@ -1610,9 +1908,9 @@ Widget _topBar(bool desktop) {
               ),
             ),
           ],
-          Spacer(),
+          const Spacer(),
           Container(
-            padding: EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
             decoration: BoxDecoration(
               color: _surface, borderRadius: BorderRadius.circular(10),
               border: Border.all(color: _line),
@@ -1620,7 +1918,7 @@ Widget _topBar(bool desktop) {
             child: Row(
               children: [
                 Icon(Icons.people_alt_outlined, color: _gold, size: 16),
-                SizedBox(width: 7),
+                const SizedBox(width: 7),
                 Text(
                   'Общий бюджет',
                   style: TextStyle(color: _muted, fontSize: 11),
@@ -1628,12 +1926,12 @@ Widget _topBar(bool desktop) {
               ],
             ),
           ),
-                    SizedBox(width: 6),
+                    const SizedBox(width: 6),
           IconButton(
             tooltip: 'Пригласить участника',
             onPressed: _createInvite,
             padding: EdgeInsets.zero,
-            constraints: BoxConstraints(
+            constraints: const BoxConstraints(
               minWidth: 38,
               minHeight: 38,
             ),
@@ -1657,7 +1955,7 @@ PopupMenuButton<String>(
               }
             },
             itemBuilder: (context) => [
-              PopupMenuItem<String>(
+              const PopupMenuItem<String>(
                 value: 'logout',
                 child: Row(
                   children: [
@@ -1681,7 +1979,7 @@ PopupMenuButton<String>(
       indicatorColor: _gold.withValues(alpha: 0.15),
       selectedIndex: tab,
       onDestinationSelected: (value) => setState(() => tab = value),
-      destinations: [
+      destinations: const [
         NavigationDestination(
           icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view),
           label: 'Главная',
@@ -1703,7 +2001,7 @@ PopupMenuButton<String>(
     final horizontal = desktop ? 34.0 : 18.0;
     return Center(
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 1180),
+        constraints: const BoxConstraints(maxWidth: 1180),
         child: ListView(
           padding: EdgeInsets.fromLTRB(horizontal, 25, horizontal, 110),
           children: [
@@ -1722,18 +2020,18 @@ PopupMenuButton<String>(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _monthSelector(),
-        SizedBox(height: 22),
+        const SizedBox(height: 22),
         _heroCard(),
-        SizedBox(height: 22),
+        const SizedBox(height: 22),
         _sectionHeading('Последние операции', 'Все операции', () {
           setState(() => tab = 1);
         }),
-        SizedBox(height: 12),
+        const SizedBox(height: 12),
         if (visibleExpenses.isEmpty)
           _emptyState('За этот месяц расходов пока нет')
         else
           ...visibleExpenses.take(5).map(_expenseTile),
-        SizedBox(height: 18),
+        const SizedBox(height: 18),
         _privacyNote(),
       ],
     );
@@ -1749,10 +2047,10 @@ PopupMenuButton<String>(
             letterSpacing: -0.7,
           ),
         ),
-        Spacer(),
+        const Spacer(),
         _monthButton(Icons.chevron_left_rounded, () => changeMonth(-1)),
         Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Text(
             monthLabel,
             style: TextStyle(
@@ -1782,7 +2080,7 @@ PopupMenuButton<String>(
 
   Widget _heroCard() {
     return Container(
-      padding: EdgeInsets.all(24),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [_heroStart, _surface2, _surface],
@@ -1793,7 +2091,7 @@ PopupMenuButton<String>(
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.18),
-            blurRadius: 25, offset: Offset(0, 12),
+            blurRadius: 25, offset: const Offset(0, 12),
           ),
         ],
       ),
@@ -1813,7 +2111,7 @@ PopupMenuButton<String>(
                   color: _gold, size: 17,
                 ),
               ),
-              SizedBox(width: 10),
+              const SizedBox(width: 10),
               Text(
                 'ОБЩИЕ РАСХОДЫ ЗА МЕСЯЦ',
                 style: TextStyle(
@@ -1823,7 +2121,7 @@ PopupMenuButton<String>(
               ),
             ],
           ),
-          SizedBox(height: 15),
+          const SizedBox(height: 15),
           Text(
             money(total),
             style: TextStyle(
@@ -1831,14 +2129,14 @@ PopupMenuButton<String>(
               letterSpacing: -1.1,
             ),
           ),
-          SizedBox(height: 6),
+          const SizedBox(height: 6),
           Text(
             'Все расходы вашей общей книги',
             style: TextStyle(color: _muted, fontSize: 12),
           ),
-          SizedBox(height: 23),
+          const SizedBox(height: 23),
           Container(height: 1, color: Colors.white.withValues(alpha: 0.08)),
-          SizedBox(height: 17),
+          const SizedBox(height: 17),
           LayoutBuilder(
             builder: (context, constraints) {
               final compact = constraints.maxWidth < 430;
@@ -1875,13 +2173,13 @@ PopupMenuButton<String>(
     return Row(
       children: [
         Icon(icon, color: _gold, size: 18),
-        SizedBox(width: 9),
+        const SizedBox(width: 9),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(name, style: TextStyle(color: _muted, fontSize: 11)),
-              SizedBox(height: 4),
+              const SizedBox(height: 4),
               Text(
                 money(value),
                 overflow: TextOverflow.ellipsis,
@@ -1907,11 +2205,11 @@ PopupMenuButton<String>(
             color: _text, fontSize: 16, fontWeight: FontWeight.w700,
           ),
         ),
-        Spacer(),
+        const Spacer(),
         TextButton(
           onPressed: onPressed,
           style: TextButton.styleFrom(foregroundColor: _gold),
-          child: Text(action, style: TextStyle(fontSize: 12)),
+          child: Text(action, style: const TextStyle(fontSize: 12)),
         ),
       ],
     );
@@ -1925,15 +2223,19 @@ PopupMenuButton<String>(
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Удалить расход?'),
-        content: Text('Вы действительно хотите удалить эту запись?'),
+        title: const Text('Удалить расход?'),
+        content: const Text('Вы действительно хотите удалить эту запись?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text('Отмена')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: Text('Удалить')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Отмена')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Удалить')),
         ],
       ),
     );
     if (confirmed == true && mounted) {
+  final deleted = await _deleteOperation(expense.id);
+
+  if (!deleted || !mounted) return;
+
   setState(() {
     expenses.remove(expense);
   });
@@ -1945,28 +2247,32 @@ Future<void> deleteIncome(Income income) async {
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text('Удалить доход?'),
-      content: Text('Вы действительно хотите удалить эту запись?'),
+      title: const Text('Удалить доход?'),
+      content: const Text('Вы действительно хотите удалить эту запись?'),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: Text('Отмена'),
+          child: const Text('Отмена'),
         ),
         TextButton(
           onPressed: () => Navigator.pop(context, true),
-          child: Text('Удалить'),
+          child: const Text('Удалить'),
         ),
       ],
     ),
   );
 
   if (confirmed == true && mounted) {
-    setState(() {
-      incomes.remove(income);
-    });
+  final deleted = await _deleteOperation(income.id);
 
-    await _saveIncomes();
-  }
+  if (!deleted || !mounted) return;
+
+  setState(() {
+    incomes.remove(income);
+  });
+
+  await _saveIncomes();
+}
 }
   Widget _payerOption({
     required String label,
@@ -1978,9 +2284,9 @@ Future<void> deleteIncome(Income income) async {
       borderRadius: BorderRadius.circular(13),
       onTap: onTap,
       child: Container(
-        padding: EdgeInsets.symmetric(vertical: 13, horizontal: 12),
+        padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
         decoration: BoxDecoration(
-          color: selected ? _gold.withOpacity(0.13) : _surface,
+          color: selected ? _gold.withValues(alpha: 0.13) : _surface,
           borderRadius: BorderRadius.circular(13),
           border: Border.all(color: selected ? _gold : _line),
         ),
@@ -1988,7 +2294,7 @@ Future<void> deleteIncome(Income income) async {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(icon, color: selected ? _gold : _muted, size: 19),
-            SizedBox(width: 8),
+            const SizedBox(width: 8),
             Text(
               label,
               style: TextStyle(
@@ -2004,8 +2310,8 @@ Future<void> deleteIncome(Income income) async {
 Widget _expenseTile(Expense expense) {
     final icon = _categoryIcon(expense.category);
     return Container(
-      margin: EdgeInsets.only(bottom: 8),
-      padding: EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
       decoration: BoxDecoration(
         color: _surface,
         borderRadius: BorderRadius.circular(15),
@@ -2021,7 +2327,7 @@ Widget _expenseTile(Expense expense) {
             ),
             child: Icon(icon, color: _gold, size: 19),
           ),
-          SizedBox(width: 12),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2033,7 +2339,7 @@ Widget _expenseTile(Expense expense) {
                     color: _text, fontSize: 13, fontWeight: FontWeight.w600,
                   ),
                 ),
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
                 Text(
                   '${expense.category}  ·  ${expense.owner}  ·  ${dateLabel(expense.date)}',
                   maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -2042,17 +2348,17 @@ Widget _expenseTile(Expense expense) {
               ],
             ),
           ),
-          SizedBox(width: 8),
+          const SizedBox(width: 8),
           Text('−${money(expense.amount)}', style: TextStyle(color: _text, fontSize: 13, fontWeight: FontWeight.w700)),
-          PopupMenuButton<String>(icon: Icon(Icons.more_vert, color: _muted, size: 19), color: _surface2, onSelected: (value) { if (value == 'edit') editExpense(expense); if (value == 'delete') deleteExpense(expense); }, itemBuilder: (context) => [PopupMenuItem(value: 'edit', child: Row(children: [Icon(Icons.edit_outlined, color: _gold, size: 18), SizedBox(width: 10), Text('Редактировать', style: TextStyle(color: _text))])), PopupMenuItem(value: 'delete', child: Row(children: [Icon(Icons.delete_outline, color: _red, size: 18), SizedBox(width: 10), Text('Удалить', style: TextStyle(color: _red))]))]),
+          PopupMenuButton<String>(icon: Icon(Icons.more_vert, color: _muted, size: 19), color: _surface2, onSelected: (value) { if (value == 'edit') editExpense(expense); if (value == 'delete') deleteExpense(expense); }, itemBuilder: (context) => [PopupMenuItem(value: 'edit', child: Row(children: [Icon(Icons.edit_outlined, color: _gold, size: 18), const SizedBox(width: 10), Text('Редактировать', style: TextStyle(color: _text))])), PopupMenuItem(value: 'delete', child: Row(children: [Icon(Icons.delete_outline, color: _red, size: 18), const SizedBox(width: 10), Text('Удалить', style: TextStyle(color: _red))]))]),
         ],
       ),
     );
   }
 Widget _incomeTile(Income income) {
   return Container(
-    margin: EdgeInsets.only(bottom: 8),
-    padding: EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+    margin: const EdgeInsets.only(bottom: 8),
+    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
     decoration: BoxDecoration(
       color: _surface,
       borderRadius: BorderRadius.circular(15),
@@ -2073,7 +2379,7 @@ Widget _incomeTile(Income income) {
             size: 19,
           ),
         ),
-        SizedBox(width: 12),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2088,7 +2394,7 @@ Widget _incomeTile(Income income) {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              SizedBox(height: 4),
+              const SizedBox(height: 4),
               Text(
                 'Доход  ·  ${income.owner}  ·  ${dateLabel(income.date)}',
                 maxLines: 1,
@@ -2098,7 +2404,7 @@ Widget _incomeTile(Income income) {
             ],
           ),
         ),
-        SizedBox(width: 8),
+        const SizedBox(width: 8),
         Text(
           '+${money(income.amount)}',
           style: TextStyle(
@@ -2120,7 +2426,7 @@ Widget _incomeTile(Income income) {
               child: Row(
                 children: [
                   Icon(Icons.edit_outlined, color: _gold, size: 18),
-                  SizedBox(width: 10),
+                  const SizedBox(width: 10),
                   Text('Редактировать', style: TextStyle(color: _text)),
                 ],
               ),
@@ -2130,7 +2436,7 @@ Widget _incomeTile(Income income) {
               child: Row(
                 children: [
                   Icon(Icons.delete_outline, color: _red, size: 18),
-                  SizedBox(width: 10),
+                  const SizedBox(width: 10),
                   Text('Удалить', style: TextStyle(color: _red)),
                 ],
               ),
@@ -2201,7 +2507,7 @@ IconData _categoryIcon(String category) {
     Widget _operationsPage() {
   final operations = <MapEntry<DateTime, Widget>>[];
 
-  if (operationFilter != 'Доходы') {
+  if (operationFilter != 'Расходы') {
     for (final expense in visibleExpenses) {
       operations.add(
         MapEntry(expense.date, _expenseTile(expense)),
@@ -2209,7 +2515,7 @@ IconData _categoryIcon(String category) {
     }
   }
 
-  if (operationFilter != 'Расходы') {
+  if (operationFilter != 'Доходы') {
     for (final income in visibleIncomes) {
       operations.add(
         MapEntry(income.date, _incomeTile(income)),
@@ -2218,45 +2524,45 @@ IconData _categoryIcon(String category) {
   }
 
   operations.sort(
-    (a, b) => b.key.compareTo(a.key),
-  );
+  (a, b) => b.key.compareTo(a.key),
+);
 
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      _monthSelector(),
-      SizedBox(height: 16),
-      SegmentedButton<String>(
-        segments: const [
-          ButtonSegment(value: 'Все', label: Text('Все')),
-          ButtonSegment(value: 'Расходы', label: Text('Расходы')),
-          ButtonSegment(value: 'Доходы', label: Text('Доходы')),
-        ],
-        selected: {operationFilter},
-        onSelectionChanged: (selection) {
-          setState(() {
-            operationFilter = selection.first;
-          });
-        },
-      ),
-      SizedBox(height: 12),
-      Text(
-        '${operations.length} операций за выбранный месяц',
-        style: TextStyle(color: _muted, fontSize: 12),
-      ),
-      SizedBox(height: 18),
-      if (operations.isEmpty)
-        _emptyState(
-          operationFilter == 'Доходы'
-              ? 'За этот месяц доходов пока нет'
-              : operationFilter == 'Расходы'
-                  ? 'За этот месяц расходов пока нет'
-                  : 'За этот месяц операций пока нет',
-        )
-      else
-        ...operations.map((operation) => operation.value),
-    ],
-  );
+return Column(
+  crossAxisAlignment: CrossAxisAlignment.start,
+  children: [
+    _monthSelector(),
+    const SizedBox(height: 16),
+    SegmentedButton<String>(
+      segments: const [
+        ButtonSegment(value: 'Все', label: Text('Все')),
+        ButtonSegment(value: 'Расходы', label: Text('Расходы')),
+        ButtonSegment(value: 'Доходы', label: Text('Доходы')),
+      ],
+      selected: {operationFilter},
+      onSelectionChanged: (selection) {
+        setState(() {
+          operationFilter = selection.first;
+        });
+      },
+    ),
+    const SizedBox(height: 12),
+    Text(
+      '${operations.length} операций за выбранный месяц',
+      style: TextStyle(color: _muted, fontSize: 12),
+    ),
+    const SizedBox(height: 18),
+    if (operations.isEmpty)
+      _emptyState(
+        operationFilter == 'Доходы'
+            ? 'За этот месяц доходов пока нет'
+            : operationFilter == 'Расходы'
+                ? 'За этот месяц расходов пока нет'
+                : 'За этот месяц операций пока нет',
+      )
+    else
+      ...operations.map((operation) => operation.value),
+  ],
+);
 }
 
   Widget _statisticsPage() {
@@ -2278,7 +2584,7 @@ IconData _categoryIcon(String category) {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       _monthSelector(),
-      SizedBox(height: 22),
+      const SizedBox(height: 22),
 
       _statCard(
         'Доходы за месяц',
@@ -2286,7 +2592,7 @@ IconData _categoryIcon(String category) {
         'Все поступления за выбранный месяц',
         Icons.trending_up,
       ),
-      SizedBox(height: 12),
+      const SizedBox(height: 12),
 
       _statCard(
         'Расходы за месяц',
@@ -2294,7 +2600,7 @@ IconData _categoryIcon(String category) {
         'Все расходы за выбранный месяц',
         Icons.trending_down,
       ),
-      SizedBox(height: 12),
+      const SizedBox(height: 12),
 
       _statCard(
         'Общий баланс',
@@ -2305,19 +2611,19 @@ IconData _categoryIcon(String category) {
         Icons.account_balance_wallet_outlined,
       ),
 
-      SizedBox(height: 24),
+      const SizedBox(height: 24),
       _sectionHeading('Доходы по участникам', '', () {}),
       _comparisonBar('Я', myIncome, maxIncome, _gold),
-      SizedBox(height: 12),
+      const SizedBox(height: 12),
       _comparisonBar('Девушка', partnerIncome, maxIncome, _green),
 
-      SizedBox(height: 24),
+      const SizedBox(height: 24),
       _sectionHeading('Расходы по участникам', '', () {}),
       _comparisonBar('Я', mine, maxExpense, _gold),
-      SizedBox(height: 12),
+      const SizedBox(height: 12),
       _comparisonBar('Девушка', partner, maxExpense, _green),
 
-      SizedBox(height: 24),
+      const SizedBox(height: 24),
       _sectionHeading('Расходы по категориям', '', () {}),
       if (visibleExpenses.isEmpty)
         _emptyState(
@@ -2344,7 +2650,7 @@ IconData _categoryIcon(String category) {
     String label, double value, double maxValue, Color color,
   ) {
     return Container(
-      padding: EdgeInsets.all(16),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: _surface, borderRadius: BorderRadius.circular(15),
         border: Border.all(color: _line),
@@ -2355,7 +2661,7 @@ IconData _categoryIcon(String category) {
           Row(
             children: [
               Text(label, style: TextStyle(color: _text, fontSize: 13)),
-              Spacer(),
+              const Spacer(),
               Text(
                 money(value),
                 style: TextStyle(
@@ -2364,7 +2670,7 @@ IconData _categoryIcon(String category) {
               ),
             ],
           ),
-          SizedBox(height: 12),
+          const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(20),
             child: LinearProgressIndicator(
@@ -2382,8 +2688,8 @@ IconData _categoryIcon(String category) {
   Widget _categoryRow(String category, double value) {
     final share = total == 0 ? 0 : value / total * 100;
     return Container(
-      margin: EdgeInsets.only(bottom: 8),
-      padding: EdgeInsets.all(14),
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: _surface, borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _line),
@@ -2391,15 +2697,15 @@ IconData _categoryIcon(String category) {
       child: Row(
         children: [
           Icon(_categoryIcon(category), color: _gold, size: 18),
-          SizedBox(width: 11),
+          const SizedBox(width: 11),
           Expanded(
-            child: Text(category, style: TextStyle(fontSize: 13)),
+            child: Text(category, style: const TextStyle(fontSize: 13)),
           ),
           Text(
             '${share.toStringAsFixed(0)}%',
             style: TextStyle(color: _muted, fontSize: 11),
           ),
-          SizedBox(width: 14),
+          const SizedBox(width: 14),
           Text(
             money(value),
             style: TextStyle(
@@ -2416,20 +2722,20 @@ IconData _categoryIcon(String category) {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _monthSelector(),
-        SizedBox(height: 22),
+        const SizedBox(height: 22),
         _statCard(
           'Итог за месяц', money(total),
           'Отчёт по общей книге расходов',
           Icons.description_outlined,
         ),
-        SizedBox(height: 18),
+        const SizedBox(height: 18),
         Text(
           'Экспорт отчётов',
           style: TextStyle(
             color: _text, fontSize: 16, fontWeight: FontWeight.w700,
           ),
         ),
-        SizedBox(height: 12),
+        const SizedBox(height: 12),
         _exportTile(
           Icons.table_chart_outlined, 'Таблица Excel',
           'Операции, категории и итоги месяца', 'XLSX',
@@ -2442,7 +2748,7 @@ IconData _categoryIcon(String category) {
           Icons.picture_as_pdf_outlined, 'Документ PDF',
           'Отчёт для просмотра и печати', 'PDF',
         ),
-        SizedBox(height: 10),
+        const SizedBox(height: 10),
         Text(
           'Экспорт будет подключён на следующем этапе разработки.',
           style: TextStyle(color: _muted, fontSize: 11, height: 1.5),
@@ -2455,8 +2761,8 @@ IconData _categoryIcon(String category) {
     IconData icon, String title, String subtitle, String format,
   ) {
     return Container(
-      margin: EdgeInsets.only(bottom: 9),
-      padding: EdgeInsets.all(15),
+      margin: const EdgeInsets.only(bottom: 9),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: _surface, borderRadius: BorderRadius.circular(15),
         border: Border.all(color: _line),
@@ -2471,7 +2777,7 @@ IconData _categoryIcon(String category) {
             ),
             child: Icon(icon, color: _gold, size: 20),
           ),
-          SizedBox(width: 12),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2482,7 +2788,7 @@ IconData _categoryIcon(String category) {
                     color: _text, fontSize: 13, fontWeight: FontWeight.w600,
                   ),
                 ),
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
                 Text(
                   subtitle,
                   style: TextStyle(color: _muted, fontSize: 10),
@@ -2505,7 +2811,7 @@ IconData _categoryIcon(String category) {
     String title, String value, String subtitle, IconData icon,
   ) {
     return Container(
-      padding: EdgeInsets.all(20),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: _surface, borderRadius: BorderRadius.circular(18),
         border: Border.all(color: _line),
@@ -2520,20 +2826,20 @@ IconData _categoryIcon(String category) {
             ),
             child: Icon(icon, color: _gold),
           ),
-          SizedBox(width: 14),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: TextStyle(color: _muted, fontSize: 11)),
-                SizedBox(height: 5),
+                const SizedBox(height: 5),
                 Text(
                   value,
                   style: TextStyle(
                     color: _text, fontSize: 23, fontWeight: FontWeight.w800,
                   ),
                 ),
-                SizedBox(height: 3),
+                const SizedBox(height: 3),
                 Text(subtitle, style: TextStyle(color: _muted, fontSize: 10)),
               ],
             ),
@@ -2546,7 +2852,7 @@ IconData _categoryIcon(String category) {
   Widget _emptyState(String message) {
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.symmetric(horizontal: 20, vertical: 34),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 34),
       decoration: BoxDecoration(
         color: _surface, borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _line),
@@ -2556,7 +2862,7 @@ IconData _categoryIcon(String category) {
           Icon(
             Icons.receipt_long_outlined, color: _muted, size: 30,
           ),
-          SizedBox(height: 10),
+          const SizedBox(height: 10),
           Text(
             message,
             textAlign: TextAlign.center,
@@ -2569,7 +2875,7 @@ IconData _categoryIcon(String category) {
 
   Widget _privacyNote() {
     return Container(
-      padding: EdgeInsets.all(15),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: _surface, borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _line),
@@ -2578,7 +2884,7 @@ IconData _categoryIcon(String category) {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(Icons.info_outline_rounded, color: _gold, size: 18),
-          SizedBox(width: 10),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               'Это тестовый прототип. Пока данные хранятся только в памяти приложения и исчезнут после его закрытия. Синхронизация между устройствами будет добавлена отдельно.',
@@ -2589,10 +2895,18 @@ IconData _categoryIcon(String category) {
       ),
     );
   }
+
+  @override
+  void dispose() {
+    if (_operationsChannel != null) {
+      Supabase.instance.client.removeChannel(_operationsChannel!);
+    }
+    super.dispose();
+  }
 }
 
 class _SectionLabel extends StatelessWidget {
-  _SectionLabel(this.text);
+  const _SectionLabel(this.text);
   final String text;
 
   @override
@@ -2606,3 +2920,14 @@ class _SectionLabel extends StatelessWidget {
     );
   }
 }
+
+
+
+
+
+
+
+
+
+
+
