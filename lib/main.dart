@@ -699,7 +699,8 @@ class Expense {
     required this.title,
     required this.category,
     required this.amount,
-    required this.owner,
+        required this.owner,
+    this.ownerId,
     required this.date,
     DateTime? updatedAt,
   })  : id = id ?? const Uuid().v4(),
@@ -709,7 +710,8 @@ class Expense {
   final String title;
   final String category;
   final double amount;
-  final String owner;
+    final String owner;
+  final String? ownerId;
   final DateTime date;
   final DateTime updatedAt;
 
@@ -718,7 +720,8 @@ class Expense {
         'title': title,
         'category': category,
         'amount': amount,
-        'owner': owner,
+                'owner': owner,
+        'ownerId': ownerId,
         'date': date.toIso8601String(),
         'updatedAt': updatedAt.toIso8601String(),
       };
@@ -729,6 +732,7 @@ class Expense {
         category: json['category'] as String,
         amount: (json['amount'] as num).toDouble(),
         owner: json['owner'] as String,
+        ownerId: json['ownerId'] as String?,
         date: DateTime.parse(json['date'] as String),
         updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
       );
@@ -739,7 +743,8 @@ class Income {
     String? id,
     required this.title,
     required this.amount,
-    required this.owner,
+        required this.owner,
+    this.ownerId,
     required this.date,
     DateTime? updatedAt,
   })  : id = id ?? const Uuid().v4(),
@@ -748,7 +753,8 @@ class Income {
   final String id;
   final String title;
   final double amount;
-  final String owner;
+    final String owner;
+  final String? ownerId;
   final DateTime date;
   final DateTime updatedAt;
 
@@ -756,7 +762,8 @@ class Income {
         'id': id,
         'title': title,
         'amount': amount,
-        'owner': owner,
+                'owner': owner,
+        'ownerId': ownerId,
         'date': date.toIso8601String(),
         'updatedAt': updatedAt.toIso8601String(),
       };
@@ -766,6 +773,7 @@ class Income {
         title: json['title'] as String,
         amount: (json['amount'] as num).toDouble(),
         owner: json['owner'] as String,
+        ownerId: json['ownerId'] as String?,
         date: DateTime.parse(json['date'] as String),
         updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
       );
@@ -787,6 +795,28 @@ final String householdId;
 
 class _HomePageState extends State<HomePage> {
   RealtimeChannel? _operationsChannel;
+  List<Map<String, dynamic>> householdProfiles = [];
+
+  Future<void> _loadHouseholdProfiles() async {
+    try {
+      final response = await Supabase.instance.client.rpc(
+        'get_household_profiles',
+        params: {
+          '_household_id': widget.householdId,
+        },
+      );
+
+      final profiles = List<Map<String, dynamic>>.from(response);
+
+      if (!mounted) return;
+
+      setState(() {
+        householdProfiles = profiles;
+      });
+    } catch (error) {
+      debugPrint('Ошибка загрузки профилей: $error');
+    }
+  }
 
   @override
   void initState() {
@@ -803,13 +833,14 @@ class _HomePageState extends State<HomePage> {
             column: 'household_id',
             value: widget.householdId,
           ),
-          callback: (payload) {
+                    callback: (payload) {
             _loadOperations();
           },
         )
         .subscribe();
 
-    _loadOperations();
+        _loadOperations();
+    _loadHouseholdProfiles();
   }
 
   
@@ -819,7 +850,8 @@ Map<String, dynamic> _operationToRow({
   required String title,
   required String? category,
   required double amount,
-  required String owner,
+    required String owner,
+  String? ownerId,
   required DateTime date,
   required DateTime updatedAt,
 }) {
@@ -831,7 +863,8 @@ Map<String, dynamic> _operationToRow({
     'title': title,
     'category': category,
     'amount': amount,
-    'owner': owner,
+        'owner': owner,
+    if (ownerId != null) 'owner_id': ownerId,
     'operation_date': date.toIso8601String().split('T').first,
     'updated_at': updatedAt.toUtc().toIso8601String(),
   };
@@ -965,7 +998,8 @@ final mergedExpenses = <String, Expense>{};
           title: row['title'] as String,
           category: (row['category'] as String?) ?? 'Другое',
           amount: (row['amount'] as num).toDouble(),
-          owner: row['owner'] as String,
+                    owner: row['owner'] as String,
+          ownerId: row['owner_id'] as String?,
           date: date,
           updatedAt: DateTime.tryParse(row['updated_at'] as String? ?? ''),
         );
@@ -975,7 +1009,8 @@ final mergedExpenses = <String, Expense>{};
           id: row['id'] as String,
           title: row['title'] as String,
           amount: (row['amount'] as num).toDouble(),
-          owner: row['owner'] as String,
+                    owner: row['owner'] as String,
+          ownerId: row['owner_id'] as String?,
           date: date,
           updatedAt: DateTime.tryParse(row['updated_at'] as String? ?? ''),
         );
@@ -995,17 +1030,29 @@ for (final expense in loadedExpenses) {
 
   if (cloudExpense == null ||
       expense.updatedAt.isAfter(cloudExpense.updatedAt)) {
-    mergedExpenses[expense.id] = expense;
-
-    missingRows.add(_operationToRow(
+        final mergedExpense = Expense(
       id: expense.id,
-      type: 'expense',
       title: expense.title,
       category: expense.category,
       amount: expense.amount,
       owner: expense.owner,
+      ownerId: cloudExpense?.ownerId ?? expense.ownerId,
       date: expense.date,
       updatedAt: expense.updatedAt,
+    );
+
+    mergedExpenses[expense.id] = mergedExpense;
+
+    missingRows.add(_operationToRow(
+      id: mergedExpense.id,
+      type: 'expense',
+      title: mergedExpense.title,
+      category: mergedExpense.category,
+      amount: mergedExpense.amount,
+      owner: mergedExpense.owner,
+      ownerId: mergedExpense.ownerId,
+      date: mergedExpense.date,
+      updatedAt: mergedExpense.updatedAt,
     ));
   }
 }
@@ -1020,17 +1067,28 @@ for (final income in loadedIncomes) {
 
   if (cloudIncome == null ||
       income.updatedAt.isAfter(cloudIncome.updatedAt)) {
-    mergedIncomes[income.id] = income;
-
-    missingRows.add(_operationToRow(
+        final mergedIncome = Income(
       id: income.id,
-      type: 'income',
       title: income.title,
-      category: null,
       amount: income.amount,
       owner: income.owner,
+      ownerId: cloudIncome?.ownerId ?? income.ownerId,
       date: income.date,
       updatedAt: income.updatedAt,
+    );
+
+    mergedIncomes[income.id] = mergedIncome;
+
+    missingRows.add(_operationToRow(
+      id: mergedIncome.id,
+      type: 'income',
+      title: mergedIncome.title,
+      category: null,
+      amount: mergedIncome.amount,
+      owner: mergedIncome.owner,
+      ownerId: mergedIncome.ownerId,
+      date: mergedIncome.date,
+      updatedAt: mergedIncome.updatedAt,
     ));
   }
 }
@@ -1097,7 +1155,8 @@ if (deletedOperations.containsKey(expense.id)) {
           title: expense.title,
           category: expense.category,
           amount: expense.amount,
-          owner: expense.owner,
+                    owner: expense.owner,
+          ownerId: expense.ownerId,
           date: expense.date,
           updatedAt: expense.updatedAt,
         ));
@@ -1127,7 +1186,8 @@ if (deletedOperations.containsKey(income.id)) {
           title: income.title,
           category: null,
           amount: income.amount,
-          owner: income.owner,
+                    owner: income.owner,
+          ownerId: income.ownerId,
           date: income.date,
           updatedAt: income.updatedAt,
         ));
@@ -1174,8 +1234,12 @@ String operationFilter = 'Все';
 
   double get balance => incomeTotal - total;
 
-  double byOwner(String owner) => visibleExpenses
-      .where((e) => e.owner == owner)
+    double byOwner(String? ownerId) => visibleExpenses
+      .where((e) => e.ownerId == ownerId)
+      .fold(0, (sum, e) => sum + e.amount);
+
+  double incomeByOwner(String? ownerId) => visibleIncomes
+      .where((e) => e.ownerId == ownerId)
       .fold(0, (sum, e) => sum + e.amount);
 
   String money(num value) {
@@ -1199,7 +1263,17 @@ String operationFilter = 'Все';
   Future<void> addExpense({Expense? editingExpense}) async {
     final titleController = TextEditingController(text: editingExpense?.title ?? '');
     final amountController = TextEditingController(text: editingExpense?.amount.toString() ?? '');
-    String owner = editingExpense?.owner ?? 'Я';
+        final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    String? ownerId = editingExpense?.ownerId ??
+        (editingExpense == null ? currentUserId : null);
+
+    final selectedProfiles = householdProfiles
+        .where((profile) => profile['user_id'] == ownerId)
+        .toList();
+
+    String owner = selectedProfiles.isNotEmpty
+        ? selectedProfiles.first['display_name'] as String
+        : editingExpense?.owner ?? 'Участник';
     String category = editingExpense?.category ?? 'Другое';
     DateTime date = editingExpense?.date ?? DateTime.now();
 
@@ -1305,26 +1379,27 @@ String operationFilter = 'Все';
                         fontWeight: FontWeight.w600)),
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _payerOption(
-                          label: 'Я',
-                          icon: Icons.person_outline_rounded,
-                          selected: owner == 'Я',
-                          onTap: () => refreshDialog(() => owner = 'Я'),
+                                    Row(
+                    children: householdProfiles.map((profile) {
+                      final profileId = profile['user_id'] as String;
+                      final profileName =
+                          profile['display_name'] as String;
+
+                      return Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: _payerOption(
+                            label: profileName,
+                            icon: Icons.person_outline_rounded,
+                            selected: ownerId == profileId,
+                            onTap: () => refreshDialog(() {
+                              ownerId = profileId;
+                              owner = profileName;
+                            }),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _payerOption(
-                          label: 'Девушка',
-                          icon: Icons.favorite_border_rounded,
-                          selected: owner == 'Девушка',
-                          onTap: () => refreshDialog(() => owner = 'Девушка'),
-                        ),
-                      ),
-                    ],
+                      );
+                    }).toList(),
                   ),
                   const SizedBox(height: 8),
                   const SizedBox(height: 8),
@@ -1376,8 +1451,9 @@ String operationFilter = 'Все';
                     id: editingExpense?.id,
                     title: titleController.text.trim(),
                     category: category,
-                    amount: value,
+                                        amount: value,
                     owner: owner,
+                    ownerId: ownerId,
                     date: date,
                   ),
                 );
@@ -1416,7 +1492,17 @@ Future<void> addIncome({Income? editingIncome}) async {
       text: editingIncome?.amount.toString() ?? '',
     );
 
-    String owner = editingIncome?.owner ?? 'Я';
+        final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    String? ownerId = editingIncome?.ownerId ??
+        (editingIncome == null ? currentUserId : null);
+
+    final selectedProfiles = householdProfiles
+        .where((profile) => profile['user_id'] == ownerId)
+        .toList();
+
+    String owner = selectedProfiles.isNotEmpty
+        ? selectedProfiles.first['display_name'] as String
+        : editingIncome?.owner ?? 'Участник';
     DateTime date = editingIncome?.date ?? DateTime.now();
 
     final result = await showDialog<Income>(
@@ -1473,27 +1559,27 @@ Future<void> addIncome({Income? editingIncome}) async {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _payerOption(
-                        label: 'Я',
-                        icon: Icons.person_outline_rounded,
-                        selected: owner == 'Я',
-                        onTap: () => refreshDialog(() => owner = 'Я'),
+                                Row(
+                  children: householdProfiles.map((profile) {
+                    final profileId = profile['user_id'] as String;
+                    final profileName =
+                        profile['display_name'] as String;
+
+                    return Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: _payerOption(
+                          label: profileName,
+                          icon: Icons.person_outline_rounded,
+                          selected: ownerId == profileId,
+                          onTap: () => refreshDialog(() {
+                            ownerId = profileId;
+                            owner = profileName;
+                          }),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _payerOption(
-                        label: 'Девушка',
-                        icon: Icons.favorite_border_rounded,
-                        selected: owner == 'Девушка',
-                        onTap: () =>
-                            refreshDialog(() => owner = 'Девушка'),
-                      ),
-                    ),
-                  ],
+                    );
+                  }).toList(),
                 ),
                 const SizedBox(height: 8),
                 ListTile(
@@ -1552,8 +1638,9 @@ Future<void> addIncome({Income? editingIncome}) async {
                   Income(
                     id: editingIncome?.id,
                     title: titleController.text.trim(),
-                    amount: value,
+                                        amount: value,
                     owner: owner,
+                    ownerId: ownerId,
                     date: date,
                   ),
                 );
@@ -1748,6 +1835,7 @@ Future<void> addIncome({Income? editingIncome}) async {
           _navItem(1, Icons.receipt_long_rounded, 'Операции'),
           _navItem(2, Icons.insert_chart_outlined_rounded, 'Статистика'),
           _navItem(3, Icons.description_outlined, 'Отчёты'),
+          _navItem(4, Icons.settings_outlined, 'Настройки'),
           const Spacer(),
           Container(
             padding: const EdgeInsets.all(14),
@@ -1902,13 +1990,14 @@ Widget _topBar(bool desktop) {
             ),
           ] else ...[
             Text(
-              ['Обзор бюджета', 'История операций', 'Статистика', 'Отчёты'][tab],
+              ['Обзор бюджета', 'История операций', 'Статистика', 'Отчёты', 'Настройки'][tab],
               style: TextStyle(
                 color: _text, fontSize: 16, fontWeight: FontWeight.w600,
               ),
             ),
           ],
           const Spacer(),
+          if (desktop) ...[
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
             decoration: BoxDecoration(
@@ -1941,6 +2030,7 @@ Widget _topBar(bool desktop) {
               size: 20,
             ),
           ),
+          ],
           IconButton(
             tooltip: 'Оформление',
             onPressed: widget.onThemePressed,
@@ -1993,6 +2083,10 @@ PopupMenuButton<String>(
         NavigationDestination(
           icon: Icon(Icons.description_outlined), label: 'Отчёты',
         ),
+        NavigationDestination(
+          icon: Icon(Icons.settings_outlined),
+          label: 'Настройки',
+        ),
       ],
     );
   }
@@ -2008,7 +2102,8 @@ PopupMenuButton<String>(
             if (tab == 0) _dashboard(desktop)
             else if (tab == 1) _operationsPage()
             else if (tab == 2) _statisticsPage()
-            else _reportsPage(),
+            else if (tab == 3) _reportsPage()
+else _settingsPage(),
           ],
         ),
       ),
@@ -2140,23 +2235,35 @@ PopupMenuButton<String>(
           LayoutBuilder(
             builder: (context, constraints) {
               final compact = constraints.maxWidth < 430;
-              return Row(
+              final firstProfile =
+                  householdProfiles.isNotEmpty ? householdProfiles[0] : null;
+              final secondProfile =
+                  householdProfiles.length > 1 ? householdProfiles[1] : null;
+                            return Row(
                 children: [
                   Expanded(
                     child: _personSummary(
-                      'Я', byOwner('Я'), Icons.person_outline_rounded,
+                      firstProfile?['display_name'] as String? ?? 'Участник 1',
+                      firstProfile == null
+                          ? 0
+                          : byOwner(firstProfile['user_id'] as String?),
+                      Icons.person_outline_rounded,
                     ),
                   ),
                   Container(
-                    width: 1, height: 42,
+                    width: 1,
+                    height: 42,
                     color: Colors.white.withValues(alpha: 0.10),
                   ),
                   Expanded(
                     child: Padding(
                       padding: EdgeInsets.only(left: compact ? 13 : 24),
                       child: _personSummary(
-                        'Девушка', byOwner('Девушка'),
-                        Icons.favorite_border_rounded,
+                        secondProfile?['display_name'] as String? ?? 'Участник 2',
+                        secondProfile == null
+                            ? 0
+                            : byOwner(secondProfile['user_id'] as String?),
+                        Icons.person_outline_rounded,
                       ),
                     ),
                   ),
@@ -2307,6 +2414,18 @@ Future<void> deleteIncome(Income income) async {
       ),
     );
   }
+String participantName(String? id, String fallback) {
+  if (id == null) return fallback;
+
+  for (final profile in householdProfiles) {
+    if (profile['user_id'] == id) {
+      return profile['display_name'] as String;
+    }
+  }
+
+  return fallback;
+}
+
 Widget _expenseTile(Expense expense) {
     final icon = _categoryIcon(expense.category);
     return Container(
@@ -2341,7 +2460,7 @@ Widget _expenseTile(Expense expense) {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${expense.category}  ·  ${expense.owner}  ·  ${dateLabel(expense.date)}',
+                  '${expense.category}  ·  ${participantName(expense.ownerId, expense.owner)}  ·  ${dateLabel(expense.date)}',
                   maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: _muted, fontSize: 10),
                 ),
@@ -2396,7 +2515,7 @@ Widget _incomeTile(Income income) {
               ),
               const SizedBox(height: 4),
               Text(
-                'Доход  ·  ${income.owner}  ·  ${dateLabel(income.date)}',
+                'Доход  ·  ${participantName(income.ownerId, income.owner)}  ·  ${dateLabel(income.date)}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: _muted, fontSize: 10),
@@ -2566,16 +2685,26 @@ return Column(
 }
 
   Widget _statisticsPage() {
-  final mine = byOwner('Я');
-  final partner = byOwner('Девушка');
+    final firstProfile =
+      householdProfiles.isNotEmpty ? householdProfiles[0] : null;
+  final secondProfile =
+      householdProfiles.length > 1 ? householdProfiles[1] : null;
 
-  final myIncome = visibleIncomes
-      .where((e) => e.owner == 'Я')
-      .fold(0.0, (sum, e) => sum + e.amount);
+  final mine = firstProfile == null
+      ? 0.0
+      : byOwner(firstProfile['user_id'] as String?);
 
-  final partnerIncome = visibleIncomes
-      .where((e) => e.owner == 'Девушка')
-      .fold(0.0, (sum, e) => sum + e.amount);
+  final partner = secondProfile == null
+      ? 0.0
+      : byOwner(secondProfile['user_id'] as String?);
+
+  final myIncome = firstProfile == null
+      ? 0.0
+      : incomeByOwner(firstProfile['user_id'] as String?);
+
+  final partnerIncome = secondProfile == null
+      ? 0.0
+      : incomeByOwner(secondProfile['user_id'] as String?);
 
   final maxExpense = total == 0 ? 1.0 : total;
   final maxIncome = incomeTotal == 0 ? 1.0 : incomeTotal;
@@ -2613,15 +2742,35 @@ return Column(
 
       const SizedBox(height: 24),
       _sectionHeading('Доходы по участникам', '', () {}),
-      _comparisonBar('Я', myIncome, maxIncome, _gold),
+            _comparisonBar(
+        firstProfile?['display_name'] as String? ?? 'Участник 1',
+        myIncome,
+        maxIncome,
+        _gold,
+      ),
       const SizedBox(height: 12),
-      _comparisonBar('Девушка', partnerIncome, maxIncome, _green),
+      _comparisonBar(
+        secondProfile?['display_name'] as String? ?? 'Участник 2',
+        partnerIncome,
+        maxIncome,
+        _green,
+      ),
 
       const SizedBox(height: 24),
       _sectionHeading('Расходы по участникам', '', () {}),
-      _comparisonBar('Я', mine, maxExpense, _gold),
+            _comparisonBar(
+        firstProfile?['display_name'] as String? ?? 'Участник 1',
+        mine,
+        maxExpense,
+        _gold,
+      ),
       const SizedBox(height: 12),
-      _comparisonBar('Девушка', partner, maxExpense, _green),
+      _comparisonBar(
+        secondProfile?['display_name'] as String? ?? 'Участник 2',
+        partner,
+        maxExpense,
+        _green,
+      ),
 
       const SizedBox(height: 24),
       _sectionHeading('Расходы по категориям', '', () {}),
@@ -2757,7 +2906,219 @@ return Column(
     );
   }
 
-  Widget _exportTile(
+    Widget _settingsPage() {
+    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+
+    final myProfile = householdProfiles.where(
+      (profile) => profile['user_id'] == currentUserId,
+    ).toList();
+
+    final myName = myProfile.isNotEmpty
+        ? myProfile.first['display_name'] as String
+        : 'Участник';
+
+    final myGender = myProfile.isNotEmpty
+        ? myProfile.first['gender'] as String
+        : 'Не указан';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Мой профиль',
+          style: TextStyle(
+            color: _text, fontSize: 18, fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 14),
+        _statCard(
+          myName,
+          myGender,
+          'Ваш профиль в общей книге',
+          Icons.person_outline_rounded,
+        ),
+        const SizedBox(height: 12),
+        _settingsButton(
+          Icons.edit_outlined,
+          'Изменить профиль',
+          'Имя и пол',
+          _editProfile,
+        ),
+        const SizedBox(height: 26),
+        Text(
+          'Участники книги',
+          style: TextStyle(
+            color: _text, fontSize: 18, fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 14),
+        ...householdProfiles.map((profile) {
+          final isMe = profile['user_id'] == currentUserId;
+
+          return _settingsButton(
+            Icons.person_outline_rounded,
+            profile['display_name'] as String,
+            isMe ? 'Это вы' : 'Участник общей книги',
+            null,
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _settingsButton(
+    IconData icon,
+    String title,
+    String subtitle,
+    VoidCallback? onTap,
+  ) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 9),
+      decoration: BoxDecoration(
+        color: _surface,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: _line),
+      ),
+      child: ListTile(
+        leading: Icon(icon, color: _gold),
+        title: Text(title, style: TextStyle(color: _text)),
+        subtitle: Text(subtitle, style: TextStyle(color: _muted)),
+        trailing: onTap == null
+            ? null
+            : Icon(Icons.chevron_right_rounded, color: _muted),
+        onTap: onTap,
+      ),
+    );
+  }
+
+  Future<void> _editProfile() async {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+
+    if (userId == null) return;
+
+    final profile = householdProfiles.firstWhere(
+      (item) => item['user_id'] == userId,
+      orElse: () => {
+        'display_name': 'Участник',
+        'gender': 'Не указан',
+      },
+    );
+
+    final nameController = TextEditingController(
+      text: profile['display_name'] as String,
+    );
+
+    String selectedGender = profile['gender'] as String;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refreshDialog) => AlertDialog(
+          title: const Text('Мой профиль'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                maxLength: 30,
+                decoration: const InputDecoration(
+                  labelText: 'Ваше имя',
+                  hintText: 'Введите имя',
+                ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: selectedGender,
+                decoration: const InputDecoration(
+                  labelText: 'Пол',
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'Мужской',
+                    child: Text('Мужской'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Женский',
+                    child: Text('Женский'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Не указан',
+                    child: Text('Не указан'),
+                  ),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    refreshDialog(() {
+                      selectedGender = value;
+                    });
+                  }
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Отмена'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final name = nameController.text.trim();
+
+                if (name.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Введите ваше имя'),
+                    ),
+                  );
+                  return;
+                }
+
+                try {
+                  await Supabase.instance.client
+                      .from('profiles')
+                      .update({
+                    'display_name': name,
+                    'gender': selectedGender,
+                    'updated_at': DateTime.now()
+                        .toUtc()
+                        .toIso8601String(),
+                  }).eq('id', userId);
+
+                  if (!dialogContext.mounted) return;
+
+                  Navigator.pop(dialogContext);
+
+                  await _loadHouseholdProfiles();
+
+                  if (!mounted) return;
+
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Профиль сохранён'),
+                    ),
+                  );
+                } catch (error) {
+                  if (!dialogContext.mounted) return;
+
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    SnackBar(
+                      content: Text('Ошибка сохранения: $error'),
+                    ),
+                  );
+                }
+              },
+              child: const Text('Сохранить'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    nameController.dispose();
+  }
+
+Widget _exportTile(
     IconData icon, String title, String subtitle, String format,
   ) {
     return Container(
