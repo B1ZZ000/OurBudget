@@ -1,17 +1,29 @@
 import 'dart:convert';
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:uuid/uuid.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
+import 'windows_notifications.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
 
   await Supabase.initialize(
     url: 'https://bvpthojpanetmstreeea.supabase.co',
     publishableKey: 'sb_publishable_19DsFEHfCO7dttxdqLb0pw_C3ugk_P0',
   );
+
+  await WindowsNotifications.initialize();
 
   runApp(const OurBudgetApp());
 }
@@ -28,8 +40,35 @@ Color _green = const Color(0xFF79B89B);
 Color _red = const Color(0xFFD98787);
 Color _heroStart = const Color(0xFF1C1D21);
 
-const List<String> _expenseCategories = ['Продукты', 'Кафе и рестораны', 'Доставка еды', 'Такси', 'Общественный транспорт', 'Автомобиль', 'Топливо', 'Жильё', 'Аренда', 'Коммунальные услуги', 'Интернет и связь', 'Покупки', 'Одежда и обувь', 'Дом и быт', 'Здоровье', 'Аптека', 'Спорт', 'Красота и уход', 'Развлечения', 'Кино и мероприятия', 'Путешествия', 'Подписки', 'Образование', 'Подарки', 'Питомцы', 'Переводы', 'Другое'];
-
+const List<String> _expenseCategories = [
+  'Продукты',
+  'Кафе и рестораны',
+  'Доставка еды',
+  'Такси',
+  'Общественный транспорт',
+  'Автомобиль',
+  'Топливо',
+  'Жильё',
+  'Аренда',
+  'Коммунальные услуги',
+  'Интернет и связь',
+  'Покупки',
+  'Одежда и обувь',
+  'Дом и быт',
+  'Здоровье',
+  'Аптека',
+  'Спорт',
+  'Красота и уход',
+  'Развлечения',
+  'Кино и мероприятия',
+  'Путешествия',
+  'Подписки',
+  'Образование',
+  'Подарки',
+  'Питомцы',
+  'Переводы',
+  'Другое'
+];
 
 class OurBudgetApp extends StatefulWidget {
   const OurBudgetApp({super.key});
@@ -42,7 +81,8 @@ class _OurBudgetAppState extends State<OurBudgetApp>
     with WidgetsBindingObserver {
   ThemeMode _themeMode = ThemeMode.dark;
 
-  bool get _isDark => _themeMode == ThemeMode.dark ||
+  bool get _isDark =>
+      _themeMode == ThemeMode.dark ||
       (_themeMode == ThemeMode.system &&
           WidgetsBinding.instance.platformDispatcher.platformBrightness ==
               Brightness.dark);
@@ -74,11 +114,13 @@ class _OurBudgetAppState extends State<OurBudgetApp>
       _applyPalette(_isDark);
     });
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('ourbudget_theme', switch (mode) {
-      ThemeMode.light => 'light',
-      ThemeMode.system => 'system',
-      ThemeMode.dark => 'dark',
-    });
+    await prefs.setString(
+        'ourbudget_theme',
+        switch (mode) {
+          ThemeMode.light => 'light',
+          ThemeMode.system => 'system',
+          ThemeMode.dark => 'dark',
+        });
   }
 
   @override
@@ -135,11 +177,15 @@ class _OurBudgetAppState extends State<OurBudgetApp>
       fontFamily: 'Segoe UI',
       textTheme: TextTheme(
         headlineMedium: TextStyle(
-          color: _text, fontSize: 28, fontWeight: FontWeight.w700,
+          color: _text,
+          fontSize: 28,
+          fontWeight: FontWeight.w700,
           letterSpacing: -0.8,
         ),
         titleLarge: TextStyle(
-          color: _text, fontSize: 20, fontWeight: FontWeight.w600,
+          color: _text,
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
         ),
         bodyMedium: TextStyle(color: _text, fontSize: 14),
         bodySmall: TextStyle(color: _muted, fontSize: 12),
@@ -149,7 +195,8 @@ class _OurBudgetAppState extends State<OurBudgetApp>
         fillColor: _bg,
         labelStyle: TextStyle(color: _muted),
         hintStyle: TextStyle(color: _muted),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
           borderSide: BorderSide(color: _line),
@@ -174,7 +221,8 @@ class _OurBudgetAppState extends State<OurBudgetApp>
         children: [
           _themeOption(context, 'Obsidian', 'Тёмная тема', ThemeMode.dark),
           _themeOption(context, 'Ivory', 'Светлая тема', ThemeMode.light),
-          _themeOption(context, 'Как на устройстве', 'Автоматическое переключение', ThemeMode.system),
+          _themeOption(context, 'Как на устройстве',
+              'Автоматическое переключение', ThemeMode.system),
         ],
       ),
     );
@@ -182,18 +230,24 @@ class _OurBudgetAppState extends State<OurBudgetApp>
   }
 
   Widget _themeOption(
-    BuildContext context, String title, String subtitle, ThemeMode mode,
+    BuildContext context,
+    String title,
+    String subtitle,
+    ThemeMode mode,
   ) {
     return SimpleDialogOption(
       onPressed: () => Navigator.pop(context, mode),
       child: Row(
         children: [
           Icon(
-            _themeMode == mode ? Icons.radio_button_checked : Icons.radio_button_off,
+            _themeMode == mode
+                ? Icons.radio_button_checked
+                : Icons.radio_button_off,
             color: _themeMode == mode ? _gold : _muted,
           ),
           const SizedBox(width: 12),
-          Expanded(child: Column(
+          Expanded(
+              child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -216,8 +270,8 @@ class _OurBudgetAppState extends State<OurBudgetApp>
       darkTheme: _buildTheme(true),
       themeMode: _themeMode,
       home: AuthGate(
-  onThemePressed: _showThemePicker,
-),
+        onThemePressed: _showThemePicker,
+      ),
     );
   }
 
@@ -242,8 +296,8 @@ class AuthGate extends StatelessWidget {
 
         if (session != null) {
           return HouseholdGate(
-  onThemePressed: () => onThemePressed(context),
-);
+            onThemePressed: () => onThemePressed(context),
+          );
         }
 
         return const AuthPage();
@@ -251,7 +305,6 @@ class AuthGate extends StatelessWidget {
     );
   }
 }
-
 
 class HouseholdGate extends StatefulWidget {
   const HouseholdGate({
@@ -289,9 +342,8 @@ class _HouseholdGateState extends State<HouseholdGate> {
       if (!mounted) return;
 
       setState(() {
-        _household = result.isNotEmpty
-            ? Map<String, dynamic>.from(result.first)
-            : null;
+        _household =
+            result.isNotEmpty ? Map<String, dynamic>.from(result.first) : null;
         _loading = false;
       });
     } catch (error) {
@@ -367,9 +419,9 @@ class _HouseholdGateState extends State<HouseholdGate> {
 
     if (_household != null) {
       return HomePage(
-  onThemePressed: widget.onThemePressed,
-  householdId: _household!['household_id'] as String,
-);
+        onThemePressed: widget.onThemePressed,
+        householdId: _household!['household_id'] as String,
+      );
     }
 
     return Scaffold(
@@ -596,9 +648,7 @@ class _AuthPageState extends State<AuthPage> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      _isLogin
-                          ? 'Войдите в свой аккаунт'
-                          : 'Создайте аккаунт',
+                      _isLogin ? 'Войдите в свой аккаунт' : 'Создайте аккаунт',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: _muted),
                     ),
@@ -699,7 +749,7 @@ class Expense {
     required this.title,
     required this.category,
     required this.amount,
-        required this.owner,
+    required this.owner,
     this.ownerId,
     required this.date,
     DateTime? updatedAt,
@@ -710,7 +760,7 @@ class Expense {
   final String title;
   final String category;
   final double amount;
-    final String owner;
+  final String owner;
   final String? ownerId;
   final DateTime date;
   final DateTime updatedAt;
@@ -720,7 +770,7 @@ class Expense {
         'title': title,
         'category': category,
         'amount': amount,
-                'owner': owner,
+        'owner': owner,
         'ownerId': ownerId,
         'date': date.toIso8601String(),
         'updatedAt': updatedAt.toIso8601String(),
@@ -743,7 +793,7 @@ class Income {
     String? id,
     required this.title,
     required this.amount,
-        required this.owner,
+    required this.owner,
     this.ownerId,
     required this.date,
     DateTime? updatedAt,
@@ -753,7 +803,7 @@ class Income {
   final String id;
   final String title;
   final double amount;
-    final String owner;
+  final String owner;
   final String? ownerId;
   final DateTime date;
   final DateTime updatedAt;
@@ -762,7 +812,7 @@ class Income {
         'id': id,
         'title': title,
         'amount': amount,
-                'owner': owner,
+        'owner': owner,
         'ownerId': ownerId,
         'date': date.toIso8601String(),
         'updatedAt': updatedAt.toIso8601String(),
@@ -781,13 +831,13 @@ class Income {
 
 class HomePage extends StatefulWidget {
   const HomePage({
-  super.key,
-  required this.onThemePressed,
-  required this.householdId,
-});
+    super.key,
+    required this.onThemePressed,
+    required this.householdId,
+  });
 
-final VoidCallback onThemePressed;
-final String householdId;
+  final VoidCallback onThemePressed;
+  final String householdId;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -795,6 +845,7 @@ final String householdId;
 
 class _HomePageState extends State<HomePage> {
   RealtimeChannel? _operationsChannel;
+  StreamSubscription<String>? _tokenRefreshSubscription;
   List<Map<String, dynamic>> householdProfiles = [];
 
   Future<void> _loadHouseholdProfiles() async {
@@ -818,9 +869,74 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Future<void> _registerDeviceForPushNotifications() async {
+    if (defaultTargetPlatform != TargetPlatform.android &&
+        defaultTargetPlatform != TargetPlatform.iOS) {
+      return;
+    }
+
+    try {
+      final messaging = FirebaseMessaging.instance;
+
+      final settings = await messaging.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+
+      if (settings.authorizationStatus != AuthorizationStatus.authorized &&
+          settings.authorizationStatus != AuthorizationStatus.provisional) {
+        debugPrint('Разрешение на уведомления не получено');
+        return;
+      }
+
+      _tokenRefreshSubscription = messaging.onRegistered.listen(
+        _saveInstallationId,
+        onError: (Object error) {
+          debugPrint('Ошибка получения Firebase Installation ID: $error');
+        },
+      );
+
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        final apnsToken = await messaging.getAPNSToken();
+
+        if (apnsToken == null) {
+          debugPrint('APNs-токен пока недоступен');
+          return;
+        }
+      }
+
+      await messaging.register();
+    } catch (error) {
+      debugPrint('Ошибка регистрации уведомлений: $error');
+    }
+  }
+
+  Future<void> _saveInstallationId(String installationId) async {
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+
+      if (user == null) return;
+
+      await Supabase.instance.client.from('device_tokens').upsert({
+        'user_id': user.id,
+        'household_id': widget.householdId,
+        'firebase_installation_id': installationId,
+        'platform':
+            defaultTargetPlatform == TargetPlatform.android ? 'android' : 'ios',
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+        'last_seen_at': DateTime.now().toUtc().toIso8601String(),
+      }, onConflict: 'firebase_installation_id');
+    } catch (error) {
+      debugPrint('Ошибка сохранения идентификатора устройства: $error');
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+
+    _registerDeviceForPushNotifications();
 
     _operationsChannel = Supabase.instance.client
         .channel('operations-household-${widget.householdId}')
@@ -833,311 +949,304 @@ class _HomePageState extends State<HomePage> {
             column: 'household_id',
             value: widget.householdId,
           ),
-                    callback: (payload) {
+          callback: (payload) {
             _loadOperations();
           },
         )
         .subscribe();
 
-        _loadOperations();
+    _loadOperations();
     _loadHouseholdProfiles();
   }
 
-  
-Map<String, dynamic> _operationToRow({
-  required String id,
-  required String type,
-  required String title,
-  required String? category,
-  required double amount,
+  Map<String, dynamic> _operationToRow({
+    required String id,
+    required String type,
+    required String title,
+    required String? category,
+    required double amount,
     required String owner,
-  String? ownerId,
-  required DateTime date,
-  required DateTime updatedAt,
-}) {
-  return {
-    'id': id,
-    'household_id': widget.householdId,
-    'created_by': Supabase.instance.client.auth.currentUser!.id,
-    'type': type,
-    'title': title,
-    'category': category,
-    'amount': amount,
-        'owner': owner,
-    if (ownerId != null) 'owner_id': ownerId,
-    'operation_date': date.toIso8601String().split('T').first,
-    'updated_at': updatedAt.toUtc().toIso8601String(),
-  };
-}
-
-
-Future<void> _upsertOperation(Map<String, dynamic> row) async {
-  await Supabase.instance.client
-      .from('operations')
-      .upsert(row, onConflict: 'id');
-}
-
-String get _deletedOperationsKey =>
-    'ourbudget_deleted_operations_${widget.householdId}';
-
-Future<Map<String, String>> _loadDeletedOperations(
-    SharedPreferences prefs) async {
-  final saved = prefs.getString(_deletedOperationsKey);
-
-  if (saved == null) return {};
-
-  try {
-    return Map<String, String>.from(jsonDecode(saved) as Map);
-  } catch (error) {
-    debugPrint('Ошибка чтения удалённых операций: $error');
-    return {};
+    String? ownerId,
+    required DateTime date,
+    required DateTime updatedAt,
+  }) {
+    return {
+      'id': id,
+      'household_id': widget.householdId,
+      'created_by': Supabase.instance.client.auth.currentUser!.id,
+      'type': type,
+      'title': title,
+      'category': category,
+      'amount': amount,
+      'owner': owner,
+      if (ownerId != null) 'owner_id': ownerId,
+      'operation_date': date.toIso8601String().split('T').first,
+      'updated_at': updatedAt.toUtc().toIso8601String(),
+    };
   }
-}
 
-Future<void> _saveDeletedOperations(
-    Map<String, String> deletedOperations) async {
-  final prefs = await SharedPreferences.getInstance();
-
-  await prefs.setString(
-    _deletedOperationsKey,
-    jsonEncode(deletedOperations),
-  );
-}
-
-Future<bool> _deleteOperation(String id) async {
-  final prefs = await SharedPreferences.getInstance();
-  final deletedOperations = await _loadDeletedOperations(prefs);
-
-  final deletedAt = DateTime.now().toUtc().toIso8601String();
-
-  deletedOperations[id] = deletedAt;
-
-  await _saveDeletedOperations(deletedOperations);
-
-  try {
+  Future<void> _upsertOperation(Map<String, dynamic> row) async {
     await Supabase.instance.client
         .from('operations')
-        .update({'deleted_at': deletedAt})
-        .eq('id', id)
-        .eq('household_id', widget.householdId);
-  } catch (error) {
-    debugPrint('Удаление сохранено локально, синхронизация позже: $error');
+        .upsert(row, onConflict: 'id');
   }
 
-  return true;
-}
-Future<void> _loadOperations() async {
-  final prefs = await SharedPreferences.getInstance();
+  String get _deletedOperationsKey =>
+      'ourbudget_deleted_operations_${widget.householdId}';
 
-  List<Expense> loadedExpenses = [];
-  List<Income> loadedIncomes = [];
+  Future<Map<String, String>> _loadDeletedOperations(
+      SharedPreferences prefs) async {
+    final saved = prefs.getString(_deletedOperationsKey);
 
-    final savedExpenses = prefs.getString('ourbudget_expenses_${widget.householdId}');
-      final savedIncomes = prefs.getString('ourbudget_incomes_${widget.householdId}');
+    if (saved == null) return {};
 
-  try {
-    if (savedExpenses != null) {
-      loadedExpenses = (jsonDecode(savedExpenses) as List)
-          .map((item) => Expense.fromJson(item as Map<String, dynamic>))
-          .toList();
+    try {
+      return Map<String, String>.from(jsonDecode(saved) as Map);
+    } catch (error) {
+      debugPrint('Ошибка чтения удалённых операций: $error');
+      return {};
     }
-
-    if (savedIncomes != null) {
-      loadedIncomes = (jsonDecode(savedIncomes) as List)
-          .map((item) => Income.fromJson(item as Map<String, dynamic>))
-          .toList();
-    }
-  } catch (error) {
-    debugPrint('Ошибка чтения локальных операций: $error');
   }
 
-  
-  try {
+  Future<void> _saveDeletedOperations(
+      Map<String, String> deletedOperations) async {
+    final prefs = await SharedPreferences.getInstance();
+
+    await prefs.setString(
+      _deletedOperationsKey,
+      jsonEncode(deletedOperations),
+    );
+  }
+
+  Future<bool> _deleteOperation(String id) async {
+    final prefs = await SharedPreferences.getInstance();
     final deletedOperations = await _loadDeletedOperations(prefs);
 
-for (final entry in deletedOperations.entries) {
-  try {
-    await Supabase.instance.client
-        .from('operations')
-        .update({'deleted_at': entry.value})
-        .eq('id', entry.key)
-        .eq('household_id', widget.householdId);
-  } catch (error) {
-    debugPrint('Ошибка повторной синхронизации удаления: $error');
-  }
-}
-final response = await Supabase.instance.client
-        .from('operations')
-        .select()
-        .eq('household_id', widget.householdId);
+    final deletedAt = DateTime.now().toUtc().toIso8601String();
 
-    final rows = List<Map<String, dynamic>>.from(response);
-
-    
-final mergedExpenses = <String, Expense>{};
-    final mergedIncomes = <String, Income>{};
-
-    for (final row in rows) {
-  final rowId = row['id'] as String;
-  final deletedAt = row['deleted_at'] as String?;
-
-  if (deletedAt != null) {
-    deletedOperations[rowId] = deletedAt;
-    continue;
-  }
-
-  if (deletedOperations.containsKey(rowId)) {
-    continue;
-  }
-
-  final date = DateTime.parse(row['operation_date'] as String);
-
-      if (row['type'] == 'expense') {
-        final expense = Expense(
-          id: row['id'] as String,
-          title: row['title'] as String,
-          category: (row['category'] as String?) ?? 'Другое',
-          amount: (row['amount'] as num).toDouble(),
-                    owner: row['owner'] as String,
-          ownerId: row['owner_id'] as String?,
-          date: date,
-          updatedAt: DateTime.tryParse(row['updated_at'] as String? ?? ''),
-        );
-        mergedExpenses[expense.id] = expense;
-      } else if (row['type'] == 'income') {
-        final income = Income(
-          id: row['id'] as String,
-          title: row['title'] as String,
-          amount: (row['amount'] as num).toDouble(),
-                    owner: row['owner'] as String,
-          ownerId: row['owner_id'] as String?,
-          date: date,
-          updatedAt: DateTime.tryParse(row['updated_at'] as String? ?? ''),
-        );
-        mergedIncomes[income.id] = income;
-      }
-    }
+    deletedOperations[id] = deletedAt;
 
     await _saveDeletedOperations(deletedOperations);
-final missingRows = <Map<String, dynamic>>[];
 
-    
-for (final expense in loadedExpenses) {
-  if (deletedOperations.containsKey(expense.id)) {
-    continue;
-  }
-  final cloudExpense = mergedExpenses[expense.id];
-
-  if (cloudExpense == null ||
-      expense.updatedAt.isAfter(cloudExpense.updatedAt)) {
-        final mergedExpense = Expense(
-      id: expense.id,
-      title: expense.title,
-      category: expense.category,
-      amount: expense.amount,
-      owner: expense.owner,
-      ownerId: cloudExpense?.ownerId ?? expense.ownerId,
-      date: expense.date,
-      updatedAt: expense.updatedAt,
-    );
-
-    mergedExpenses[expense.id] = mergedExpense;
-
-    missingRows.add(_operationToRow(
-      id: mergedExpense.id,
-      type: 'expense',
-      title: mergedExpense.title,
-      category: mergedExpense.category,
-      amount: mergedExpense.amount,
-      owner: mergedExpense.owner,
-      ownerId: mergedExpense.ownerId,
-      date: mergedExpense.date,
-      updatedAt: mergedExpense.updatedAt,
-    ));
-  }
-}
-
-
-    
-for (final income in loadedIncomes) {
-  if (deletedOperations.containsKey(income.id)) {
-    continue;
-  }
-  final cloudIncome = mergedIncomes[income.id];
-
-  if (cloudIncome == null ||
-      income.updatedAt.isAfter(cloudIncome.updatedAt)) {
-        final mergedIncome = Income(
-      id: income.id,
-      title: income.title,
-      amount: income.amount,
-      owner: income.owner,
-      ownerId: cloudIncome?.ownerId ?? income.ownerId,
-      date: income.date,
-      updatedAt: income.updatedAt,
-    );
-
-    mergedIncomes[income.id] = mergedIncome;
-
-    missingRows.add(_operationToRow(
-      id: mergedIncome.id,
-      type: 'income',
-      title: mergedIncome.title,
-      category: null,
-      amount: mergedIncome.amount,
-      owner: mergedIncome.owner,
-      ownerId: mergedIncome.ownerId,
-      date: mergedIncome.date,
-      updatedAt: mergedIncome.updatedAt,
-    ));
-  }
-}
-
-
-    if (missingRows.isNotEmpty) {
-      try {
-        await Supabase.instance.client
-            .from('operations')
-            .upsert(missingRows, onConflict: 'id');
-      } catch (error) {
-        debugPrint('Ошибка отправки локальных операций: $error');
-      }
+    try {
+      await Supabase.instance.client
+          .from('operations')
+          .update({'deleted_at': deletedAt})
+          .eq('id', id)
+          .eq('household_id', widget.householdId);
+    } catch (error) {
+      debugPrint('Удаление сохранено локально, синхронизация позже: $error');
     }
 
-    loadedExpenses = mergedExpenses.values.toList();
-    loadedIncomes = mergedIncomes.values.toList();
-  } catch (error) {
-    debugPrint('Ошибка синхронизации с Supabase: $error');
+    return true;
   }
 
+  Future<void> _loadOperations() async {
+    final prefs = await SharedPreferences.getInstance();
 
-  await prefs.setString(
-    'ourbudget_expenses_${widget.householdId}',
-    jsonEncode(loadedExpenses.map((e) => e.toJson()).toList()),
-  );
+    List<Expense> loadedExpenses = [];
+    List<Income> loadedIncomes = [];
 
-  await prefs.setString(
-    'ourbudget_incomes_${widget.householdId}',
-    jsonEncode(loadedIncomes.map((e) => e.toJson()).toList()),
-  );
+    final savedExpenses =
+        prefs.getString('ourbudget_expenses_${widget.householdId}');
+    final savedIncomes =
+        prefs.getString('ourbudget_incomes_${widget.householdId}');
 
-  if (!mounted) return;
+    try {
+      if (savedExpenses != null) {
+        loadedExpenses = (jsonDecode(savedExpenses) as List)
+            .map((item) => Expense.fromJson(item as Map<String, dynamic>))
+            .toList();
+      }
 
-  setState(() {
-    expenses
-      ..clear()
-      ..addAll(loadedExpenses);
+      if (savedIncomes != null) {
+        loadedIncomes = (jsonDecode(savedIncomes) as List)
+            .map((item) => Income.fromJson(item as Map<String, dynamic>))
+            .toList();
+      }
+    } catch (error) {
+      debugPrint('Ошибка чтения локальных операций: $error');
+    }
 
-    incomes
-      ..clear()
-      ..addAll(loadedIncomes);
-  });
-}
+    try {
+      final deletedOperations = await _loadDeletedOperations(prefs);
 
- 
+      for (final entry in deletedOperations.entries) {
+        try {
+          await Supabase.instance.client
+              .from('operations')
+              .update({'deleted_at': entry.value})
+              .eq('id', entry.key)
+              .eq('household_id', widget.householdId);
+        } catch (error) {
+          debugPrint('Ошибка повторной синхронизации удаления: $error');
+        }
+      }
+      final response = await Supabase.instance.client
+          .from('operations')
+          .select()
+          .eq('household_id', widget.householdId);
+
+      final rows = List<Map<String, dynamic>>.from(response);
+
+      final mergedExpenses = <String, Expense>{};
+      final mergedIncomes = <String, Income>{};
+
+      for (final row in rows) {
+        final rowId = row['id'] as String;
+        final deletedAt = row['deleted_at'] as String?;
+
+        if (deletedAt != null) {
+          deletedOperations[rowId] = deletedAt;
+          continue;
+        }
+
+        if (deletedOperations.containsKey(rowId)) {
+          continue;
+        }
+
+        final date = DateTime.parse(row['operation_date'] as String);
+
+        if (row['type'] == 'expense') {
+          final expense = Expense(
+            id: row['id'] as String,
+            title: row['title'] as String,
+            category: (row['category'] as String?) ?? 'Другое',
+            amount: (row['amount'] as num).toDouble(),
+            owner: row['owner'] as String,
+            ownerId: row['owner_id'] as String?,
+            date: date,
+            updatedAt: DateTime.tryParse(row['updated_at'] as String? ?? ''),
+          );
+          mergedExpenses[expense.id] = expense;
+        } else if (row['type'] == 'income') {
+          final income = Income(
+            id: row['id'] as String,
+            title: row['title'] as String,
+            amount: (row['amount'] as num).toDouble(),
+            owner: row['owner'] as String,
+            ownerId: row['owner_id'] as String?,
+            date: date,
+            updatedAt: DateTime.tryParse(row['updated_at'] as String? ?? ''),
+          );
+          mergedIncomes[income.id] = income;
+        }
+      }
+
+      await _saveDeletedOperations(deletedOperations);
+      final missingRows = <Map<String, dynamic>>[];
+
+      for (final expense in loadedExpenses) {
+        if (deletedOperations.containsKey(expense.id)) {
+          continue;
+        }
+        final cloudExpense = mergedExpenses[expense.id];
+
+        if (cloudExpense == null ||
+            expense.updatedAt.isAfter(cloudExpense.updatedAt)) {
+          final mergedExpense = Expense(
+            id: expense.id,
+            title: expense.title,
+            category: expense.category,
+            amount: expense.amount,
+            owner: expense.owner,
+            ownerId: cloudExpense?.ownerId ?? expense.ownerId,
+            date: expense.date,
+            updatedAt: expense.updatedAt,
+          );
+
+          mergedExpenses[expense.id] = mergedExpense;
+
+          missingRows.add(_operationToRow(
+            id: mergedExpense.id,
+            type: 'expense',
+            title: mergedExpense.title,
+            category: mergedExpense.category,
+            amount: mergedExpense.amount,
+            owner: mergedExpense.owner,
+            ownerId: mergedExpense.ownerId,
+            date: mergedExpense.date,
+            updatedAt: mergedExpense.updatedAt,
+          ));
+        }
+      }
+
+      for (final income in loadedIncomes) {
+        if (deletedOperations.containsKey(income.id)) {
+          continue;
+        }
+        final cloudIncome = mergedIncomes[income.id];
+
+        if (cloudIncome == null ||
+            income.updatedAt.isAfter(cloudIncome.updatedAt)) {
+          final mergedIncome = Income(
+            id: income.id,
+            title: income.title,
+            amount: income.amount,
+            owner: income.owner,
+            ownerId: cloudIncome?.ownerId ?? income.ownerId,
+            date: income.date,
+            updatedAt: income.updatedAt,
+          );
+
+          mergedIncomes[income.id] = mergedIncome;
+
+          missingRows.add(_operationToRow(
+            id: mergedIncome.id,
+            type: 'income',
+            title: mergedIncome.title,
+            category: null,
+            amount: mergedIncome.amount,
+            owner: mergedIncome.owner,
+            ownerId: mergedIncome.ownerId,
+            date: mergedIncome.date,
+            updatedAt: mergedIncome.updatedAt,
+          ));
+        }
+      }
+
+      if (missingRows.isNotEmpty) {
+        try {
+          await Supabase.instance.client
+              .from('operations')
+              .upsert(missingRows, onConflict: 'id');
+        } catch (error) {
+          debugPrint('Ошибка отправки локальных операций: $error');
+        }
+      }
+
+      loadedExpenses = mergedExpenses.values.toList();
+      loadedIncomes = mergedIncomes.values.toList();
+    } catch (error) {
+      debugPrint('Ошибка синхронизации с Supabase: $error');
+    }
+
+    await prefs.setString(
+      'ourbudget_expenses_${widget.householdId}',
+      jsonEncode(loadedExpenses.map((e) => e.toJson()).toList()),
+    );
+
+    await prefs.setString(
+      'ourbudget_incomes_${widget.householdId}',
+      jsonEncode(loadedIncomes.map((e) => e.toJson()).toList()),
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      expenses
+        ..clear()
+        ..addAll(loadedExpenses);
+
+      incomes
+        ..clear()
+        ..addAll(loadedIncomes);
+    });
+  }
+
   Future<void> _saveExpenses() async {
     final prefs = await SharedPreferences.getInstance();
-final deletedOperations = await _loadDeletedOperations(prefs);
+    final deletedOperations = await _loadDeletedOperations(prefs);
 
     await prefs.setString(
       'ourbudget_expenses_${widget.householdId}',
@@ -1146,16 +1255,16 @@ final deletedOperations = await _loadDeletedOperations(prefs);
 
     try {
       for (final expense in expenses) {
-if (deletedOperations.containsKey(expense.id)) {
-  continue;
-}
+        if (deletedOperations.containsKey(expense.id)) {
+          continue;
+        }
         await _upsertOperation(_operationToRow(
           id: expense.id,
           type: 'expense',
           title: expense.title,
           category: expense.category,
           amount: expense.amount,
-                    owner: expense.owner,
+          owner: expense.owner,
           ownerId: expense.ownerId,
           date: expense.date,
           updatedAt: expense.updatedAt,
@@ -1168,7 +1277,7 @@ if (deletedOperations.containsKey(expense.id)) {
 
   Future<void> _saveIncomes() async {
     final prefs = await SharedPreferences.getInstance();
-final deletedOperations = await _loadDeletedOperations(prefs);
+    final deletedOperations = await _loadDeletedOperations(prefs);
 
     await prefs.setString(
       'ourbudget_incomes_${widget.householdId}',
@@ -1177,16 +1286,16 @@ final deletedOperations = await _loadDeletedOperations(prefs);
 
     try {
       for (final income in incomes) {
-if (deletedOperations.containsKey(income.id)) {
-  continue;
-}
+        if (deletedOperations.containsKey(income.id)) {
+          continue;
+        }
         await _upsertOperation(_operationToRow(
           id: income.id,
           type: 'income',
           title: income.title,
           category: null,
           amount: income.amount,
-                    owner: income.owner,
+          owner: income.owner,
           ownerId: income.ownerId,
           date: income.date,
           updatedAt: income.updatedAt,
@@ -1198,43 +1307,52 @@ if (deletedOperations.containsKey(income.id)) {
   }
 
   DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
-int tab = 0;
-String operationFilter = 'Все';
+  int tab = 0;
+  String operationFilter = 'Все';
 
   final List<Expense> expenses = [];
   final List<Income> incomes = [];
 
   static final _monthNames = [
-    'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
-    'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь',
+    'Январь',
+    'Февраль',
+    'Март',
+    'Апрель',
+    'Май',
+    'Июнь',
+    'Июль',
+    'Август',
+    'Сентябрь',
+    'Октябрь',
+    'Ноябрь',
+    'Декабрь',
   ];
 
   String get monthLabel => '${_monthNames[month.month - 1]} ${month.year}';
 
   List<Expense> get visibleExpenses {
-    final result = expenses.where((e) =>
-      e.date.year == month.year && e.date.month == month.month
-    ).toList();
+    final result = expenses
+        .where((e) => e.date.year == month.year && e.date.month == month.month)
+        .toList();
     result.sort((a, b) => b.date.compareTo(a.date));
     return result;
   }
 
   List<Income> get visibleIncomes {
-    final result = incomes.where((e) =>
-      e.date.year == month.year && e.date.month == month.month
-    ).toList();
+    final result = incomes
+        .where((e) => e.date.year == month.year && e.date.month == month.month)
+        .toList();
     result.sort((a, b) => b.date.compareTo(a.date));
     return result;
   }
 
   double get total => visibleExpenses.fold(0, (sum, e) => sum + e.amount);
 
-  double get incomeTotal =>
-      visibleIncomes.fold(0, (sum, e) => sum + e.amount);
+  double get incomeTotal => visibleIncomes.fold(0, (sum, e) => sum + e.amount);
 
   double get balance => incomeTotal - total;
 
-    double byOwner(String? ownerId) => visibleExpenses
+  double byOwner(String? ownerId) => visibleExpenses
       .where((e) => e.ownerId == ownerId)
       .fold(0, (sum, e) => sum + e.amount);
 
@@ -1252,8 +1370,7 @@ String operationFilter = 'Все';
     return '$whole,${parts[1]} ₽';
   }
 
-  String dateLabel(DateTime date) =>
-      '${date.day.toString().padLeft(2, '0')}.'
+  String dateLabel(DateTime date) => '${date.day.toString().padLeft(2, '0')}.'
       '${date.month.toString().padLeft(2, '0')}.${date.year}';
 
   void changeMonth(int delta) {
@@ -1261,9 +1378,11 @@ String operationFilter = 'Все';
   }
 
   Future<void> addExpense({Expense? editingExpense}) async {
-    final titleController = TextEditingController(text: editingExpense?.title ?? '');
-    final amountController = TextEditingController(text: editingExpense?.amount.toString() ?? '');
-        final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    final titleController =
+        TextEditingController(text: editingExpense?.title ?? '');
+    final amountController =
+        TextEditingController(text: editingExpense?.amount.toString() ?? '');
+    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
     String? ownerId = editingExpense?.ownerId ??
         (editingExpense == null ? currentUserId : null);
 
@@ -1290,7 +1409,9 @@ String operationFilter = 'Все';
             side: BorderSide(color: _line),
           ),
           title: Text(
-            (editingExpense == null ? 'Новый расход' : 'Редактирование расхода'),
+            (editingExpense == null
+                ? 'Новый расход'
+                : 'Редактирование расхода'),
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           content: SizedBox(
@@ -1348,21 +1469,28 @@ String operationFilter = 'Все';
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           decoration: BoxDecoration(
-                            color: selected ? _gold.withValues(alpha: 0.13) : _surface,
+                            color: selected
+                                ? _gold.withValues(alpha: 0.13)
+                                : _surface,
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(color: selected ? _gold : _line),
                           ),
                           child: Row(
                             children: [
                               Icon(_categoryIcon(item),
-                                color: selected ? _gold : _muted, size: 18),
+                                  color: selected ? _gold : _muted, size: 18),
                               const SizedBox(width: 8),
                               Expanded(
-                                child: Text(item,
+                                child: Text(
+                                  item,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(color: _text, fontSize: 12,
-                                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400),
+                                  style: TextStyle(
+                                      color: _text,
+                                      fontSize: 12,
+                                      fontWeight: selected
+                                          ? FontWeight.w600
+                                          : FontWeight.w400),
                                 ),
                               ),
                             ],
@@ -1375,15 +1503,16 @@ String operationFilter = 'Все';
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text('Кто оплатил',
-                      style: TextStyle(color: _muted, fontSize: 12,
-                        fontWeight: FontWeight.w600)),
+                        style: TextStyle(
+                            color: _muted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600)),
                   ),
                   const SizedBox(height: 8),
-                                    Row(
+                  Row(
                     children: householdProfiles.map((profile) {
                       final profileId = profile['user_id'] as String;
-                      final profileName =
-                          profile['display_name'] as String;
+                      final profileName = profile['display_name'] as String;
 
                       return Expanded(
                         child: Padding(
@@ -1406,7 +1535,8 @@ String operationFilter = 'Все';
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(
-                      Icons.calendar_today_outlined, color: _gold,
+                      Icons.calendar_today_outlined,
+                      color: _gold,
                     ),
                     title: const Text('Дата покупки'),
                     subtitle: Text(dateLabel(date)),
@@ -1434,15 +1564,19 @@ String operationFilter = 'Все';
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: _gold, foregroundColor: _bg,
+                backgroundColor: _gold,
+                foregroundColor: _bg,
               ),
               onPressed: () {
                 final value = double.tryParse(
-                  amountController.text.trim().replaceAll(' ', '')
+                  amountController.text
+                      .trim()
+                      .replaceAll(' ', '')
                       .replaceAll(',', '.'),
                 );
                 if (titleController.text.trim().isEmpty ||
-                    value == null || value <= 0) {
+                    value == null ||
+                    value <= 0) {
                   return;
                 }
                 Navigator.pop(
@@ -1451,14 +1585,15 @@ String operationFilter = 'Все';
                     id: editingExpense?.id,
                     title: titleController.text.trim(),
                     category: category,
-                                        amount: value,
+                    amount: value,
                     owner: owner,
                     ownerId: ownerId,
                     date: date,
                   ),
                 );
               },
-              child: Text(editingExpense == null ? 'Добавить' : 'Сохранить изменения'),
+              child: Text(
+                  editingExpense == null ? 'Добавить' : 'Сохранить изменения'),
             ),
           ],
         ),
@@ -1469,22 +1604,22 @@ String operationFilter = 'Все';
     amountController.dispose();
 
     if (result != null && mounted) {
-  setState(() {
-    final index =
-        editingExpense == null ? -1 : expenses.indexOf(editingExpense);
+      setState(() {
+        final index =
+            editingExpense == null ? -1 : expenses.indexOf(editingExpense);
 
-    if (index >= 0) {
-      expenses[index] = result;
-    } else {
-      expenses.insert(0, result);
+        if (index >= 0) {
+          expenses[index] = result;
+        } else {
+          expenses.insert(0, result);
+        }
+      });
+
+      await _saveExpenses();
     }
-  });
-
-  await _saveExpenses();
-}
   }
 
-Future<void> addIncome({Income? editingIncome}) async {
+  Future<void> addIncome({Income? editingIncome}) async {
     final titleController = TextEditingController(
       text: editingIncome?.title ?? '',
     );
@@ -1492,7 +1627,7 @@ Future<void> addIncome({Income? editingIncome}) async {
       text: editingIncome?.amount.toString() ?? '',
     );
 
-        final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
     String? ownerId = editingIncome?.ownerId ??
         (editingIncome == null ? currentUserId : null);
 
@@ -1516,9 +1651,7 @@ Future<void> addIncome({Income? editingIncome}) async {
             side: BorderSide(color: _line),
           ),
           title: Text(
-  editingIncome == null
-      ? 'Новый доход'
-      : 'Редактирование дохода',
+            editingIncome == null ? 'Новый доход' : 'Редактирование дохода',
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           content: SizedBox(
@@ -1530,9 +1663,9 @@ Future<void> addIncome({Income? editingIncome}) async {
                   controller: titleController,
                   autofocus: true,
                   decoration: const InputDecoration(
-  labelText: 'Источник дохода',
-  prefixIcon: Icon(Icons.edit_outlined),
-),
+                    labelText: 'Источник дохода',
+                    prefixIcon: Icon(Icons.edit_outlined),
+                  ),
                 ),
                 const SizedBox(height: 13),
                 TextField(
@@ -1559,11 +1692,10 @@ Future<void> addIncome({Income? editingIncome}) async {
                   ),
                 ),
                 const SizedBox(height: 8),
-                                Row(
+                Row(
                   children: householdProfiles.map((profile) {
                     final profileId = profile['user_id'] as String;
-                    final profileName =
-                        profile['display_name'] as String;
+                    final profileName = profile['display_name'] as String;
 
                     return Expanded(
                       child: Padding(
@@ -1622,7 +1754,8 @@ Future<void> addIncome({Income? editingIncome}) async {
               ),
               onPressed: () {
                 final value = double.tryParse(
-                  amountController.text.trim()
+                  amountController.text
+                      .trim()
                       .replaceAll(' ', '')
                       .replaceAll(',', '.'),
                 );
@@ -1638,7 +1771,7 @@ Future<void> addIncome({Income? editingIncome}) async {
                   Income(
                     id: editingIncome?.id,
                     title: titleController.text.trim(),
-                                        amount: value,
+                    amount: value,
                     owner: owner,
                     ownerId: ownerId,
                     date: date,
@@ -1646,10 +1779,8 @@ Future<void> addIncome({Income? editingIncome}) async {
                 );
               },
               child: Text(
-  editingIncome == null
-      ? 'Добавить'
-      : 'Сохранить изменения',
-),
+                editingIncome == null ? 'Добавить' : 'Сохранить изменения',
+              ),
             ),
           ],
         ),
@@ -1661,9 +1792,8 @@ Future<void> addIncome({Income? editingIncome}) async {
 
     if (result != null && mounted) {
       setState(() {
-        final index = editingIncome == null
-            ? -1
-            : incomes.indexOf(editingIncome);
+        final index =
+            editingIncome == null ? -1 : incomes.indexOf(editingIncome);
 
         if (index >= 0) {
           incomes[index] = result;
@@ -1792,7 +1922,8 @@ Future<void> addIncome({Income? editingIncome}) async {
           Row(
             children: [
               Container(
-                width: 40, height: 40,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [_gold, _goldSoft],
@@ -1803,7 +1934,8 @@ Future<void> addIncome({Income? editingIncome}) async {
                 ),
                 child: Icon(
                   Icons.account_balance_wallet_rounded,
-                  color: _bg, size: 21,
+                  color: _bg,
+                  size: 21,
                 ),
               ),
               const SizedBox(width: 11),
@@ -1813,15 +1945,19 @@ Future<void> addIncome({Income? editingIncome}) async {
                   Text(
                     'OurBudget',
                     style: TextStyle(
-                      color: _text, fontSize: 17,
-                      fontWeight: FontWeight.w800, letterSpacing: -0.4,
+                      color: _text,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
                     ),
                   ),
                   Text(
                     'ОБЩИЙ БЮДЖЕТ',
                     style: TextStyle(
-                      color: _muted, fontSize: 9,
-                      letterSpacing: 1.5, fontWeight: FontWeight.w600,
+                      color: _muted,
+                      fontSize: 9,
+                      letterSpacing: 1.5,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
@@ -1840,7 +1976,8 @@ Future<void> addIncome({Income? editingIncome}) async {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: _bg, borderRadius: BorderRadius.circular(15),
+              color: _bg,
+              borderRadius: BorderRadius.circular(15),
               border: Border.all(color: _line),
             ),
             child: Row(
@@ -1851,7 +1988,9 @@ Future<void> addIncome({Income? editingIncome}) async {
                   child: Text(
                     'Ваш общий бюджет\nв одном месте',
                     style: TextStyle(
-                      color: _muted, fontSize: 11, height: 1.5,
+                      color: _muted,
+                      fontSize: 11,
+                      height: 1.5,
                     ),
                   ),
                 ),
@@ -1879,10 +2018,12 @@ Future<void> addIncome({Income? editingIncome}) async {
           duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
           decoration: BoxDecoration(
-            color: selected ? _gold.withValues(alpha: 0.12) : Colors.transparent,
+            color:
+                selected ? _gold.withValues(alpha: 0.12) : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: selected ? _gold.withValues(alpha: 0.22) : Colors.transparent,
+              color:
+                  selected ? _gold.withValues(alpha: 0.22) : Colors.transparent,
             ),
           ),
           child: Row(
@@ -1904,65 +2045,66 @@ Future<void> addIncome({Income? editingIncome}) async {
     );
   }
 
-Future<void> _createInvite() async {
-  try {
-    final code = await Supabase.instance.client.rpc(
-      'create_household_invite',
-      params: {'_household_id': widget.householdId},
-    );
+  Future<void> _createInvite() async {
+    try {
+      final code = await Supabase.instance.client.rpc(
+        'create_household_invite',
+        params: {'_household_id': widget.householdId},
+      );
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Приглашение в общую книгу'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Передай этот код участнику:'),
-            const SizedBox(height: 16),
-            SelectableText(
-              code.toString(),
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 4,
-                color: _gold,
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Приглашение в общую книгу'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Передай этот код участнику:'),
+              const SizedBox(height: 16),
+              SelectableText(
+                code.toString(),
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 4,
+                  color: _gold,
+                ),
               ),
+              const SizedBox(height: 12),
+              const Text('Код действует 24 часа и используется один раз.'),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                await Clipboard.setData(
+                  ClipboardData(text: code.toString()),
+                );
+                if (dialogContext.mounted) {
+                  Navigator.pop(dialogContext);
+                }
+              },
+              child: const Text('Скопировать код'),
             ),
-            const SizedBox(height: 12),
-            const Text('Код действует 24 часа и используется один раз.'),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Закрыть'),
+            ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () async {
-              await Clipboard.setData(
-                ClipboardData(text: code.toString()),
-              );
-              if (dialogContext.mounted) {
-                Navigator.pop(dialogContext);
-              }
-            },
-            child: const Text('Скопировать код'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Закрыть'),
-          ),
-        ],
-      ),
-    );
-  } catch (error) {
-    if (!mounted) return;
+      );
+    } catch (error) {
+      if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Не удалось создать приглашение: $error')),
-    );
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось создать приглашение: $error')),
+      );
+    }
   }
-}  
-Widget _topBar(bool desktop) {
+
+  Widget _topBar(bool desktop) {
     return Container(
       height: 76,
       padding: EdgeInsets.symmetric(horizontal: desktop ? 34 : 20),
@@ -1973,14 +2115,16 @@ Widget _topBar(bool desktop) {
         children: [
           if (!desktop) ...[
             Container(
-              width: 34, height: 34,
+              width: 34,
+              height: 34,
               decoration: BoxDecoration(
                 color: _gold.withValues(alpha: 0.13),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(
                 Icons.account_balance_wallet_rounded,
-                color: _gold, size: 18,
+                color: _gold,
+                size: 18,
               ),
             ),
             const SizedBox(width: 10),
@@ -1990,53 +2134,62 @@ Widget _topBar(bool desktop) {
             ),
           ] else ...[
             Text(
-              ['Обзор бюджета', 'История операций', 'Статистика', 'Отчёты', 'Настройки'][tab],
+              [
+                'Обзор бюджета',
+                'История операций',
+                'Статистика',
+                'Отчёты',
+                'Настройки'
+              ][tab],
               style: TextStyle(
-                color: _text, fontSize: 16, fontWeight: FontWeight.w600,
+                color: _text,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],
           const Spacer(),
           if (desktop) ...[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-            decoration: BoxDecoration(
-              color: _surface, borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: _line),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              decoration: BoxDecoration(
+                color: _surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _line),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.people_alt_outlined, color: _gold, size: 16),
+                  const SizedBox(width: 7),
+                  Text(
+                    'Общий бюджет',
+                    style: TextStyle(color: _muted, fontSize: 11),
+                  ),
+                ],
+              ),
             ),
-            child: Row(
-              children: [
-                Icon(Icons.people_alt_outlined, color: _gold, size: 16),
-                const SizedBox(width: 7),
-                Text(
-                  'Общий бюджет',
-                  style: TextStyle(color: _muted, fontSize: 11),
-                ),
-              ],
+            const SizedBox(width: 6),
+            IconButton(
+              tooltip: 'Пригласить участника',
+              onPressed: _createInvite,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(
+                minWidth: 38,
+                minHeight: 38,
+              ),
+              icon: Icon(
+                Icons.person_add_alt_1_rounded,
+                color: _gold,
+                size: 20,
+              ),
             ),
-          ),
-                    const SizedBox(width: 6),
-          IconButton(
-            tooltip: 'Пригласить участника',
-            onPressed: _createInvite,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(
-              minWidth: 38,
-              minHeight: 38,
-            ),
-            icon: Icon(
-              Icons.person_add_alt_1_rounded,
-              color: _gold,
-              size: 20,
-            ),
-          ),
           ],
           IconButton(
             tooltip: 'Оформление',
             onPressed: widget.onThemePressed,
             icon: Icon(Icons.contrast_rounded, color: _gold),
           ),
-PopupMenuButton<String>(
+          PopupMenuButton<String>(
             tooltip: 'Аккаунт',
             icon: Icon(Icons.account_circle_outlined, color: _gold),
             onSelected: (value) async {
@@ -2071,17 +2224,21 @@ PopupMenuButton<String>(
       onDestinationSelected: (value) => setState(() => tab = value),
       destinations: const [
         NavigationDestination(
-          icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view),
+          icon: Icon(Icons.grid_view_outlined),
+          selectedIcon: Icon(Icons.grid_view),
           label: 'Главная',
         ),
         NavigationDestination(
-          icon: Icon(Icons.receipt_long_outlined), label: 'Операции',
+          icon: Icon(Icons.receipt_long_outlined),
+          label: 'Операции',
         ),
         NavigationDestination(
-          icon: Icon(Icons.insert_chart_outlined), label: 'Статистика',
+          icon: Icon(Icons.insert_chart_outlined),
+          label: 'Статистика',
         ),
         NavigationDestination(
-          icon: Icon(Icons.description_outlined), label: 'Отчёты',
+          icon: Icon(Icons.description_outlined),
+          label: 'Отчёты',
         ),
         NavigationDestination(
           icon: Icon(Icons.settings_outlined),
@@ -2099,11 +2256,16 @@ PopupMenuButton<String>(
         child: ListView(
           padding: EdgeInsets.fromLTRB(horizontal, 25, horizontal, 110),
           children: [
-            if (tab == 0) _dashboard(desktop)
-            else if (tab == 1) _operationsPage()
-            else if (tab == 2) _statisticsPage()
-            else if (tab == 3) _reportsPage()
-else _settingsPage(),
+            if (tab == 0)
+              _dashboard(desktop)
+            else if (tab == 1)
+              _operationsPage()
+            else if (tab == 2)
+              _statisticsPage()
+            else if (tab == 3)
+              _reportsPage()
+            else
+              _settingsPage(),
           ],
         ),
       ),
@@ -2138,7 +2300,9 @@ else _settingsPage(),
         Text(
           'Ваши финансы',
           style: TextStyle(
-            color: _text, fontSize: 23, fontWeight: FontWeight.w700,
+            color: _text,
+            fontSize: 23,
+            fontWeight: FontWeight.w700,
             letterSpacing: -0.7,
           ),
         ),
@@ -2149,7 +2313,9 @@ else _settingsPage(),
           child: Text(
             monthLabel,
             style: TextStyle(
-              color: _text, fontSize: 13, fontWeight: FontWeight.w600,
+              color: _text,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
@@ -2163,9 +2329,11 @@ else _settingsPage(),
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        width: 34, height: 34,
+        width: 34,
+        height: 34,
         decoration: BoxDecoration(
-          color: _surface, borderRadius: BorderRadius.circular(10),
+          color: _surface,
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(color: _line),
         ),
         child: Icon(icon, size: 20, color: _muted),
@@ -2179,14 +2347,16 @@ else _settingsPage(),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [_heroStart, _surface2, _surface],
-          begin: Alignment.topLeft, end: Alignment.bottomRight,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: _gold.withValues(alpha: 0.25)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.18),
-            blurRadius: 25, offset: const Offset(0, 12),
+            blurRadius: 25,
+            offset: const Offset(0, 12),
           ),
         ],
       ),
@@ -2196,21 +2366,25 @@ else _settingsPage(),
           Row(
             children: [
               Container(
-                width: 31, height: 31,
+                width: 31,
+                height: 31,
                 decoration: BoxDecoration(
                   color: _gold.withValues(alpha: 0.13),
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: Icon(
                   Icons.account_balance_wallet_outlined,
-                  color: _gold, size: 17,
+                  color: _gold,
+                  size: 17,
                 ),
               ),
               const SizedBox(width: 10),
               Text(
                 'ОБЩИЕ РАСХОДЫ ЗА МЕСЯЦ',
                 style: TextStyle(
-                  color: _muted, fontSize: 10, letterSpacing: 1.25,
+                  color: _muted,
+                  fontSize: 10,
+                  letterSpacing: 1.25,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -2220,7 +2394,9 @@ else _settingsPage(),
           Text(
             money(total),
             style: TextStyle(
-              color: _text, fontSize: 36, fontWeight: FontWeight.w800,
+              color: _text,
+              fontSize: 36,
+              fontWeight: FontWeight.w800,
               letterSpacing: -1.1,
             ),
           ),
@@ -2239,7 +2415,7 @@ else _settingsPage(),
                   householdProfiles.isNotEmpty ? householdProfiles[0] : null;
               final secondProfile =
                   householdProfiles.length > 1 ? householdProfiles[1] : null;
-                            return Row(
+              return Row(
                 children: [
                   Expanded(
                     child: _personSummary(
@@ -2259,7 +2435,8 @@ else _settingsPage(),
                     child: Padding(
                       padding: EdgeInsets.only(left: compact ? 13 : 24),
                       child: _personSummary(
-                        secondProfile?['display_name'] as String? ?? 'Участник 2',
+                        secondProfile?['display_name'] as String? ??
+                            'Участник 2',
                         secondProfile == null
                             ? 0
                             : byOwner(secondProfile['user_id'] as String?),
@@ -2291,7 +2468,9 @@ else _settingsPage(),
                 money(value),
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: _text, fontSize: 16, fontWeight: FontWeight.w700,
+                  color: _text,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
@@ -2302,14 +2481,18 @@ else _settingsPage(),
   }
 
   Widget _sectionHeading(
-    String title, String action, VoidCallback onPressed,
+    String title,
+    String action,
+    VoidCallback onPressed,
   ) {
     return Row(
       children: [
         Text(
           title,
           style: TextStyle(
-            color: _text, fontSize: 16, fontWeight: FontWeight.w700,
+            color: _text,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
           ),
         ),
         const Spacer(),
@@ -2333,54 +2516,60 @@ else _settingsPage(),
         title: const Text('Удалить расход?'),
         content: const Text('Вы действительно хотите удалить эту запись?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Отмена')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Удалить')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Отмена')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Удалить')),
         ],
       ),
     );
     if (confirmed == true && mounted) {
-  final deleted = await _deleteOperation(expense.id);
+      final deleted = await _deleteOperation(expense.id);
 
-  if (!deleted || !mounted) return;
+      if (!deleted || !mounted) return;
 
-  setState(() {
-    expenses.remove(expense);
-  });
+      setState(() {
+        expenses.remove(expense);
+      });
 
-  await _saveExpenses();
-}
+      await _saveExpenses();
+    }
   }
-Future<void> deleteIncome(Income income) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Удалить доход?'),
-      content: const Text('Вы действительно хотите удалить эту запись?'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Отмена'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('Удалить'),
-        ),
-      ],
-    ),
-  );
 
-  if (confirmed == true && mounted) {
-  final deleted = await _deleteOperation(income.id);
+  Future<void> deleteIncome(Income income) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Удалить доход?'),
+        content: const Text('Вы действительно хотите удалить эту запись?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Отмена'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Удалить'),
+          ),
+        ],
+      ),
+    );
 
-  if (!deleted || !mounted) return;
+    if (confirmed == true && mounted) {
+      final deleted = await _deleteOperation(income.id);
 
-  setState(() {
-    incomes.remove(income);
-  });
+      if (!deleted || !mounted) return;
 
-  await _saveIncomes();
-}
-}
+      setState(() {
+        incomes.remove(income);
+      });
+
+      await _saveIncomes();
+    }
+  }
+
   Widget _payerOption({
     required String label,
     required IconData icon,
@@ -2414,19 +2603,20 @@ Future<void> deleteIncome(Income income) async {
       ),
     );
   }
-String participantName(String? id, String fallback) {
-  if (id == null) return fallback;
 
-  for (final profile in householdProfiles) {
-    if (profile['user_id'] == id) {
-      return profile['display_name'] as String;
+  String participantName(String? id, String fallback) {
+    if (id == null) return fallback;
+
+    for (final profile in householdProfiles) {
+      if (profile['user_id'] == id) {
+        return profile['display_name'] as String;
+      }
     }
+
+    return fallback;
   }
 
-  return fallback;
-}
-
-Widget _expenseTile(Expense expense) {
+  Widget _expenseTile(Expense expense) {
     final icon = _categoryIcon(expense.category);
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -2439,7 +2629,8 @@ Widget _expenseTile(Expense expense) {
       child: Row(
         children: [
           Container(
-            width: 42, height: 42,
+            width: 42,
+            height: 42,
             decoration: BoxDecoration(
               color: _gold.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(13),
@@ -2453,120 +2644,150 @@ Widget _expenseTile(Expense expense) {
               children: [
                 Text(
                   expense.title,
-                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: _text, fontSize: 13, fontWeight: FontWeight.w600,
+                    color: _text,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   '${expense.category}  ·  ${participantName(expense.ownerId, expense.owner)}  ·  ${dateLabel(expense.date)}',
-                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: _muted, fontSize: 10),
                 ),
               ],
             ),
           ),
           const SizedBox(width: 8),
-          Text('−${money(expense.amount)}', style: TextStyle(color: _text, fontSize: 13, fontWeight: FontWeight.w700)),
-          PopupMenuButton<String>(icon: Icon(Icons.more_vert, color: _muted, size: 19), color: _surface2, onSelected: (value) { if (value == 'edit') editExpense(expense); if (value == 'delete') deleteExpense(expense); }, itemBuilder: (context) => [PopupMenuItem(value: 'edit', child: Row(children: [Icon(Icons.edit_outlined, color: _gold, size: 18), const SizedBox(width: 10), Text('Редактировать', style: TextStyle(color: _text))])), PopupMenuItem(value: 'delete', child: Row(children: [Icon(Icons.delete_outline, color: _red, size: 18), const SizedBox(width: 10), Text('Удалить', style: TextStyle(color: _red))]))]),
+          Text('−${money(expense.amount)}',
+              style: TextStyle(
+                  color: _text, fontSize: 13, fontWeight: FontWeight.w700)),
+          PopupMenuButton<String>(
+              icon: Icon(Icons.more_vert, color: _muted, size: 19),
+              color: _surface2,
+              onSelected: (value) {
+                if (value == 'edit') editExpense(expense);
+                if (value == 'delete') deleteExpense(expense);
+              },
+              itemBuilder: (context) => [
+                    PopupMenuItem(
+                        value: 'edit',
+                        child: Row(children: [
+                          Icon(Icons.edit_outlined, color: _gold, size: 18),
+                          const SizedBox(width: 10),
+                          Text('Редактировать', style: TextStyle(color: _text))
+                        ])),
+                    PopupMenuItem(
+                        value: 'delete',
+                        child: Row(children: [
+                          Icon(Icons.delete_outline, color: _red, size: 18),
+                          const SizedBox(width: 10),
+                          Text('Удалить', style: TextStyle(color: _red))
+                        ]))
+                  ]),
         ],
       ),
     );
   }
-Widget _incomeTile(Income income) {
-  return Container(
-    margin: const EdgeInsets.only(bottom: 8),
-    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-    decoration: BoxDecoration(
-      color: _surface,
-      borderRadius: BorderRadius.circular(15),
-      border: Border.all(color: _line.withValues(alpha: 0.75)),
-    ),
-    child: Row(
-      children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: _green.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(13),
+
+  Widget _incomeTile(Income income) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+      decoration: BoxDecoration(
+        color: _surface,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: _line.withValues(alpha: 0.75)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: _green.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(
+              Icons.trending_up_rounded,
+              color: _green,
+              size: 19,
+            ),
           ),
-          child: Icon(
-            Icons.trending_up_rounded,
-            color: _green,
-            size: 19,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  income.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: _text,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Доход  ·  ${participantName(income.ownerId, income.owner)}  ·  ${dateLabel(income.date)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: _muted, fontSize: 10),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                income.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: _text,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
+          const SizedBox(width: 8),
+          Text(
+            '+${money(income.amount)}',
+            style: TextStyle(
+              color: _green,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          PopupMenuButton<String>(
+            icon: Icon(Icons.more_vert, color: _muted, size: 19),
+            color: _surface2,
+            onSelected: (value) {
+              if (value == 'edit') addIncome(editingIncome: income);
+              if (value == 'delete') deleteIncome(income);
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: 'edit',
+                child: Row(
+                  children: [
+                    Icon(Icons.edit_outlined, color: _gold, size: 18),
+                    const SizedBox(width: 10),
+                    Text('Редактировать', style: TextStyle(color: _text)),
+                  ],
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                'Доход  ·  ${participantName(income.ownerId, income.owner)}  ·  ${dateLabel(income.date)}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: _muted, fontSize: 10),
+              PopupMenuItem(
+                value: 'delete',
+                child: Row(
+                  children: [
+                    Icon(Icons.delete_outline, color: _red, size: 18),
+                    const SizedBox(width: 10),
+                    Text('Удалить', style: TextStyle(color: _red)),
+                  ],
+                ),
               ),
             ],
           ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          '+${money(income.amount)}',
-          style: TextStyle(
-            color: _green,
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        PopupMenuButton<String>(
-          icon: Icon(Icons.more_vert, color: _muted, size: 19),
-          color: _surface2,
-          onSelected: (value) {
-            if (value == 'edit') addIncome(editingIncome: income);
-            if (value == 'delete') deleteIncome(income);
-          },
-          itemBuilder: (context) => [
-            PopupMenuItem(
-              value: 'edit',
-              child: Row(
-                children: [
-                  Icon(Icons.edit_outlined, color: _gold, size: 18),
-                  const SizedBox(width: 10),
-                  Text('Редактировать', style: TextStyle(color: _text)),
-                ],
-              ),
-            ),
-            PopupMenuItem(
-              value: 'delete',
-              child: Row(
-                children: [
-                  Icon(Icons.delete_outline, color: _red, size: 18),
-                  const SizedBox(width: 10),
-                  Text('Удалить', style: TextStyle(color: _red)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
-}
-IconData _categoryIcon(String category) {
+        ],
+      ),
+    );
+  }
+
+  IconData _categoryIcon(String category) {
     switch (category) {
       case 'Продукты':
         return Icons.shopping_basket_outlined;
@@ -2623,168 +2844,163 @@ IconData _categoryIcon(String category) {
         return Icons.receipt_long_outlined;
     }
   }
-    Widget _operationsPage() {
-  final operations = <MapEntry<DateTime, Widget>>[];
 
-  if (operationFilter != 'Расходы') {
-    for (final expense in visibleExpenses) {
-      operations.add(
-        MapEntry(expense.date, _expenseTile(expense)),
-      );
+  Widget _operationsPage() {
+    final operations = <MapEntry<DateTime, Widget>>[];
+
+    if (operationFilter != 'Расходы') {
+      for (final expense in visibleExpenses) {
+        operations.add(
+          MapEntry(expense.date, _expenseTile(expense)),
+        );
+      }
     }
-  }
 
-  if (operationFilter != 'Доходы') {
-    for (final income in visibleIncomes) {
-      operations.add(
-        MapEntry(income.date, _incomeTile(income)),
-      );
+    if (operationFilter != 'Доходы') {
+      for (final income in visibleIncomes) {
+        operations.add(
+          MapEntry(income.date, _incomeTile(income)),
+        );
+      }
     }
-  }
 
-  operations.sort(
-  (a, b) => b.key.compareTo(a.key),
-);
+    operations.sort(
+      (a, b) => b.key.compareTo(a.key),
+    );
 
-return Column(
-  crossAxisAlignment: CrossAxisAlignment.start,
-  children: [
-    _monthSelector(),
-    const SizedBox(height: 16),
-    SegmentedButton<String>(
-      segments: const [
-        ButtonSegment(value: 'Все', label: Text('Все')),
-        ButtonSegment(value: 'Расходы', label: Text('Расходы')),
-        ButtonSegment(value: 'Доходы', label: Text('Доходы')),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _monthSelector(),
+        const SizedBox(height: 16),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'Все', label: Text('Все')),
+            ButtonSegment(value: 'Расходы', label: Text('Расходы')),
+            ButtonSegment(value: 'Доходы', label: Text('Доходы')),
+          ],
+          selected: {operationFilter},
+          onSelectionChanged: (selection) {
+            setState(() {
+              operationFilter = selection.first;
+            });
+          },
+        ),
+        const SizedBox(height: 12),
+        Text(
+          '${operations.length} операций за выбранный месяц',
+          style: TextStyle(color: _muted, fontSize: 12),
+        ),
+        const SizedBox(height: 18),
+        if (operations.isEmpty)
+          _emptyState(
+            operationFilter == 'Доходы'
+                ? 'За этот месяц доходов пока нет'
+                : operationFilter == 'Расходы'
+                    ? 'За этот месяц расходов пока нет'
+                    : 'За этот месяц операций пока нет',
+          )
+        else
+          ...operations.map((operation) => operation.value),
       ],
-      selected: {operationFilter},
-      onSelectionChanged: (selection) {
-        setState(() {
-          operationFilter = selection.first;
-        });
-      },
-    ),
-    const SizedBox(height: 12),
-    Text(
-      '${operations.length} операций за выбранный месяц',
-      style: TextStyle(color: _muted, fontSize: 12),
-    ),
-    const SizedBox(height: 18),
-    if (operations.isEmpty)
-      _emptyState(
-        operationFilter == 'Доходы'
-            ? 'За этот месяц доходов пока нет'
-            : operationFilter == 'Расходы'
-                ? 'За этот месяц расходов пока нет'
-                : 'За этот месяц операций пока нет',
-      )
-    else
-      ...operations.map((operation) => operation.value),
-  ],
-);
-}
+    );
+  }
 
   Widget _statisticsPage() {
     final firstProfile =
-      householdProfiles.isNotEmpty ? householdProfiles[0] : null;
-  final secondProfile =
-      householdProfiles.length > 1 ? householdProfiles[1] : null;
+        householdProfiles.isNotEmpty ? householdProfiles[0] : null;
+    final secondProfile =
+        householdProfiles.length > 1 ? householdProfiles[1] : null;
 
-  final mine = firstProfile == null
-      ? 0.0
-      : byOwner(firstProfile['user_id'] as String?);
+    final mine = firstProfile == null
+        ? 0.0
+        : byOwner(firstProfile['user_id'] as String?);
 
-  final partner = secondProfile == null
-      ? 0.0
-      : byOwner(secondProfile['user_id'] as String?);
+    final partner = secondProfile == null
+        ? 0.0
+        : byOwner(secondProfile['user_id'] as String?);
 
-  final myIncome = firstProfile == null
-      ? 0.0
-      : incomeByOwner(firstProfile['user_id'] as String?);
+    final myIncome = firstProfile == null
+        ? 0.0
+        : incomeByOwner(firstProfile['user_id'] as String?);
 
-  final partnerIncome = secondProfile == null
-      ? 0.0
-      : incomeByOwner(secondProfile['user_id'] as String?);
+    final partnerIncome = secondProfile == null
+        ? 0.0
+        : incomeByOwner(secondProfile['user_id'] as String?);
 
-  final maxExpense = total == 0 ? 1.0 : total;
-  final maxIncome = incomeTotal == 0 ? 1.0 : incomeTotal;
+    final maxExpense = total == 0 ? 1.0 : total;
+    final maxIncome = incomeTotal == 0 ? 1.0 : incomeTotal;
 
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      _monthSelector(),
-      const SizedBox(height: 22),
-
-      _statCard(
-        'Доходы за месяц',
-        money(incomeTotal),
-        'Все поступления за выбранный месяц',
-        Icons.trending_up,
-      ),
-      const SizedBox(height: 12),
-
-      _statCard(
-        'Расходы за месяц',
-        money(total),
-        'Все расходы за выбранный месяц',
-        Icons.trending_down,
-      ),
-      const SizedBox(height: 12),
-
-      _statCard(
-        'Общий баланс',
-        money(balance),
-        balance >= 0
-            ? 'Доходы превышают расходы'
-            : 'Расходы превышают доходы',
-        Icons.account_balance_wallet_outlined,
-      ),
-
-      const SizedBox(height: 24),
-      _sectionHeading('Доходы по участникам', '', () {}),
-            _comparisonBar(
-        firstProfile?['display_name'] as String? ?? 'Участник 1',
-        myIncome,
-        maxIncome,
-        _gold,
-      ),
-      const SizedBox(height: 12),
-      _comparisonBar(
-        secondProfile?['display_name'] as String? ?? 'Участник 2',
-        partnerIncome,
-        maxIncome,
-        _green,
-      ),
-
-      const SizedBox(height: 24),
-      _sectionHeading('Расходы по участникам', '', () {}),
-            _comparisonBar(
-        firstProfile?['display_name'] as String? ?? 'Участник 1',
-        mine,
-        maxExpense,
-        _gold,
-      ),
-      const SizedBox(height: 12),
-      _comparisonBar(
-        secondProfile?['display_name'] as String? ?? 'Участник 2',
-        partner,
-        maxExpense,
-        _green,
-      ),
-
-      const SizedBox(height: 24),
-      _sectionHeading('Расходы по категориям', '', () {}),
-      if (visibleExpenses.isEmpty)
-        _emptyState(
-          'Пока недостаточно данных для статистики',
-        )
-      else
-        ..._categoryTotals().entries.map(
-          (entry) => _categoryRow(entry.key, entry.value),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _monthSelector(),
+        const SizedBox(height: 22),
+        _statCard(
+          'Доходы за месяц',
+          money(incomeTotal),
+          'Все поступления за выбранный месяц',
+          Icons.trending_up,
         ),
-    ],
-  );
-}
+        const SizedBox(height: 12),
+        _statCard(
+          'Расходы за месяц',
+          money(total),
+          'Все расходы за выбранный месяц',
+          Icons.trending_down,
+        ),
+        const SizedBox(height: 12),
+        _statCard(
+          'Общий баланс',
+          money(balance),
+          balance >= 0
+              ? 'Доходы превышают расходы'
+              : 'Расходы превышают доходы',
+          Icons.account_balance_wallet_outlined,
+        ),
+        const SizedBox(height: 24),
+        _sectionHeading('Доходы по участникам', '', () {}),
+        _comparisonBar(
+          firstProfile?['display_name'] as String? ?? 'Участник 1',
+          myIncome,
+          maxIncome,
+          _gold,
+        ),
+        const SizedBox(height: 12),
+        _comparisonBar(
+          secondProfile?['display_name'] as String? ?? 'Участник 2',
+          partnerIncome,
+          maxIncome,
+          _green,
+        ),
+        const SizedBox(height: 24),
+        _sectionHeading('Расходы по участникам', '', () {}),
+        _comparisonBar(
+          firstProfile?['display_name'] as String? ?? 'Участник 1',
+          mine,
+          maxExpense,
+          _gold,
+        ),
+        const SizedBox(height: 12),
+        _comparisonBar(
+          secondProfile?['display_name'] as String? ?? 'Участник 2',
+          partner,
+          maxExpense,
+          _green,
+        ),
+        const SizedBox(height: 24),
+        _sectionHeading('Расходы по категориям', '', () {}),
+        if (visibleExpenses.isEmpty)
+          _emptyState(
+            'Пока недостаточно данных для статистики',
+          )
+        else
+          ..._categoryTotals().entries.map(
+                (entry) => _categoryRow(entry.key, entry.value),
+              ),
+      ],
+    );
+  }
 
   Map<String, double> _categoryTotals() {
     final result = <String, double>{};
@@ -2796,12 +3012,16 @@ return Column(
   }
 
   Widget _comparisonBar(
-    String label, double value, double maxValue, Color color,
+    String label,
+    double value,
+    double maxValue,
+    Color color,
   ) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _surface, borderRadius: BorderRadius.circular(15),
+        color: _surface,
+        borderRadius: BorderRadius.circular(15),
         border: Border.all(color: _line),
       ),
       child: Column(
@@ -2814,7 +3034,9 @@ return Column(
               Text(
                 money(value),
                 style: TextStyle(
-                  color: _text, fontSize: 13, fontWeight: FontWeight.w700,
+                  color: _text,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
@@ -2840,7 +3062,8 @@ return Column(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _surface, borderRadius: BorderRadius.circular(14),
+        color: _surface,
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _line),
       ),
       child: Row(
@@ -2858,7 +3081,9 @@ return Column(
           Text(
             money(value),
             style: TextStyle(
-              color: _text, fontSize: 13, fontWeight: FontWeight.w600,
+              color: _text,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -2873,7 +3098,8 @@ return Column(
         _monthSelector(),
         const SizedBox(height: 22),
         _statCard(
-          'Итог за месяц', money(total),
+          'Итог за месяц',
+          money(total),
           'Отчёт по общей книге расходов',
           Icons.description_outlined,
         ),
@@ -2881,21 +3107,29 @@ return Column(
         Text(
           'Экспорт отчётов',
           style: TextStyle(
-            color: _text, fontSize: 16, fontWeight: FontWeight.w700,
+            color: _text,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(height: 12),
         _exportTile(
-          Icons.table_chart_outlined, 'Таблица Excel',
-          'Операции, категории и итоги месяца', 'XLSX',
+          Icons.table_chart_outlined,
+          'Таблица Excel',
+          'Операции, категории и итоги месяца',
+          'XLSX',
         ),
         _exportTile(
-          Icons.article_outlined, 'Документ Word',
-          'Сводка расходов в виде документа', 'DOCX',
+          Icons.article_outlined,
+          'Документ Word',
+          'Сводка расходов в виде документа',
+          'DOCX',
         ),
         _exportTile(
-          Icons.picture_as_pdf_outlined, 'Документ PDF',
-          'Отчёт для просмотра и печати', 'PDF',
+          Icons.picture_as_pdf_outlined,
+          'Документ PDF',
+          'Отчёт для просмотра и печати',
+          'PDF',
         ),
         const SizedBox(height: 10),
         Text(
@@ -2906,12 +3140,33 @@ return Column(
     );
   }
 
-    Widget _settingsPage() {
+  Future<void> _testPushNotification() async {
+    try {
+      final response = await Supabase.instance.client.functions.invoke(
+        'send-push-notification',
+        body: {
+          'household_id': widget.householdId,
+          'title': 'Проверка уведомлений',
+          'body': 'Уведомления OurBudget работают!',
+        },
+      );
+
+      debugPrint('Результат теста уведомлений: ${response.data}');
+    } on FunctionException catch (error) {
+      debugPrint('Ошибка отправки уведомления: ${error.details}');
+    } catch (error) {
+      debugPrint('Ошибка теста уведомлений: $error');
+    }
+  }
+
+  Widget _settingsPage() {
     final currentUserId = Supabase.instance.client.auth.currentUser?.id;
 
-    final myProfile = householdProfiles.where(
-      (profile) => profile['user_id'] == currentUserId,
-    ).toList();
+    final myProfile = householdProfiles
+        .where(
+          (profile) => profile['user_id'] == currentUserId,
+        )
+        .toList();
 
     final myName = myProfile.isNotEmpty
         ? myProfile.first['display_name'] as String
@@ -2927,7 +3182,9 @@ return Column(
         Text(
           'Мой профиль',
           style: TextStyle(
-            color: _text, fontSize: 18, fontWeight: FontWeight.w700,
+            color: _text,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(height: 14),
@@ -2948,7 +3205,9 @@ return Column(
         Text(
           'Участники книги',
           style: TextStyle(
-            color: _text, fontSize: 18, fontWeight: FontWeight.w700,
+            color: _text,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(height: 14),
@@ -2962,6 +3221,30 @@ return Column(
             null,
           );
         }),
+        const SizedBox(height: 26),
+        _settingsButton(
+          Icons.notifications_active_outlined,
+          'Тест уведомления',
+          'Отправить проверочное уведомление участнику',
+          () {
+            _testPushNotification();
+          },
+        ),
+        const SizedBox(height: 12),
+        _settingsButton(
+          Icons.computer_outlined,
+          'Тест уведомления Windows',
+          'Показать уведомление на этом компьютере',
+          () {
+            unawaited(
+              WindowsNotifications.show(
+                id: 1001,
+                title: 'Проверка OurBudget',
+                body: 'Уведомления Windows работают!',
+              ),
+            );
+          },
+        ),
       ],
     );
   }
@@ -3075,14 +3358,10 @@ return Column(
                 }
 
                 try {
-                  await Supabase.instance.client
-                      .from('profiles')
-                      .update({
+                  await Supabase.instance.client.from('profiles').update({
                     'display_name': name,
                     'gender': selectedGender,
-                    'updated_at': DateTime.now()
-                        .toUtc()
-                        .toIso8601String(),
+                    'updated_at': DateTime.now().toUtc().toIso8601String(),
                   }).eq('id', userId);
 
                   if (!dialogContext.mounted) return;
@@ -3118,20 +3397,25 @@ return Column(
     nameController.dispose();
   }
 
-Widget _exportTile(
-    IconData icon, String title, String subtitle, String format,
+  Widget _exportTile(
+    IconData icon,
+    String title,
+    String subtitle,
+    String format,
   ) {
     return Container(
       margin: const EdgeInsets.only(bottom: 9),
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: _surface, borderRadius: BorderRadius.circular(15),
+        color: _surface,
+        borderRadius: BorderRadius.circular(15),
         border: Border.all(color: _line),
       ),
       child: Row(
         children: [
           Container(
-            width: 42, height: 42,
+            width: 42,
+            height: 42,
             decoration: BoxDecoration(
               color: _gold.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(12),
@@ -3146,7 +3430,9 @@ Widget _exportTile(
                 Text(
                   title,
                   style: TextStyle(
-                    color: _text, fontSize: 13, fontWeight: FontWeight.w600,
+                    color: _text,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -3160,7 +3446,9 @@ Widget _exportTile(
           Text(
             format,
             style: TextStyle(
-              color: _gold, fontSize: 10, fontWeight: FontWeight.w800,
+              color: _gold,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
             ),
           ),
         ],
@@ -3169,18 +3457,23 @@ Widget _exportTile(
   }
 
   Widget _statCard(
-    String title, String value, String subtitle, IconData icon,
+    String title,
+    String value,
+    String subtitle,
+    IconData icon,
   ) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: _surface, borderRadius: BorderRadius.circular(18),
+        color: _surface,
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: _line),
       ),
       child: Row(
         children: [
           Container(
-            width: 43, height: 43,
+            width: 43,
+            height: 43,
             decoration: BoxDecoration(
               color: _gold.withValues(alpha: 0.11),
               borderRadius: BorderRadius.circular(13),
@@ -3197,7 +3490,9 @@ Widget _exportTile(
                 Text(
                   value,
                   style: TextStyle(
-                    color: _text, fontSize: 23, fontWeight: FontWeight.w800,
+                    color: _text,
+                    fontSize: 23,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -3215,13 +3510,16 @@ Widget _exportTile(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 34),
       decoration: BoxDecoration(
-        color: _surface, borderRadius: BorderRadius.circular(16),
+        color: _surface,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: _line),
       ),
       child: Column(
         children: [
           Icon(
-            Icons.receipt_long_outlined, color: _muted, size: 30,
+            Icons.receipt_long_outlined,
+            color: _muted,
+            size: 30,
           ),
           const SizedBox(height: 10),
           Text(
@@ -3238,7 +3536,8 @@ Widget _exportTile(
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: _surface, borderRadius: BorderRadius.circular(14),
+        color: _surface,
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _line),
       ),
       child: Row(
@@ -3259,9 +3558,12 @@ Widget _exportTile(
 
   @override
   void dispose() {
+    _tokenRefreshSubscription?.cancel();
+
     if (_operationsChannel != null) {
       Supabase.instance.client.removeChannel(_operationsChannel!);
     }
+
     super.dispose();
   }
 }
@@ -3275,20 +3577,11 @@ class _SectionLabel extends StatelessWidget {
     return Text(
       text,
       style: TextStyle(
-        color: _muted, fontSize: 9, letterSpacing: 1.5,
+        color: _muted,
+        fontSize: 9,
+        letterSpacing: 1.5,
         fontWeight: FontWeight.w800,
       ),
     );
   }
 }
-
-
-
-
-
-
-
-
-
-
-
