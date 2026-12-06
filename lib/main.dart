@@ -869,7 +869,9 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
+  bool _isLoadingOperations = false;
+  bool _reloadOperationsRequested = false;
   RealtimeChannel? _operationsChannel;
   StreamSubscription<String>? _tokenRefreshSubscription;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
@@ -988,6 +990,8 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
 
+    WidgetsBinding.instance.addObserver(this);
+
     _connectivitySubscription = Connectivity().onConnectivityChanged.listen(
       (results) {
         if (results.any((result) => result != ConnectivityResult.none)) {
@@ -1022,6 +1026,14 @@ class _HomePageState extends State<HomePage> {
     _loadHouseholdProfiles().then((_) {
       _loadOperations();
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      debugPrint('ПРИЛОЖЕНИЕ ВОЗВРАЩЕНО НА ЭКРАН — ОБНОВЛЯЕМ ОПЕРАЦИИ');
+      _loadOperations();
+    }
   }
 
   Map<String, dynamic> _operationToRow({
@@ -1180,8 +1192,6 @@ class _HomePageState extends State<HomePage> {
           pendingOperations.remove(id);
           continue;
         }
-
-        pendingOperations.remove(id);
       } catch (error) {
         debugPrint('Ошибка повторной отправки операции $id: $error');
       }
@@ -1214,215 +1224,231 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _loadOperations() async {
-    final prefs = await SharedPreferences.getInstance();
-
-    List<Expense> loadedExpenses = [];
-    List<Income> loadedIncomes = [];
-
-    final savedExpenses =
-        prefs.getString('ourbudget_expenses_${widget.householdId}');
-    final savedIncomes =
-        prefs.getString('ourbudget_incomes_${widget.householdId}');
-
-    try {
-      if (savedExpenses != null) {
-        loadedExpenses = (jsonDecode(savedExpenses) as List)
-            .map((item) => Expense.fromJson(item as Map<String, dynamic>))
-            .toList();
-      }
-
-      if (savedIncomes != null) {
-        loadedIncomes = (jsonDecode(savedIncomes) as List)
-            .map((item) => Income.fromJson(item as Map<String, dynamic>))
-            .toList();
-      }
-    } catch (error) {
-      debugPrint('Ошибка чтения локальных операций: $error');
+    if (_isLoadingOperations) {
+      _reloadOperationsRequested = true;
+      return;
     }
 
-    // Обновляем имена владельцев в локальном кэше по ownerId.
-    loadedExpenses = loadedExpenses.map((expense) {
-      final actualName = participantName(
-        expense.ownerId,
-        expense.owner,
-      );
-
-      return Expense(
-        id: expense.id,
-        title: expense.title,
-        category: expense.category,
-        amount: expense.amount,
-        owner: actualName,
-        ownerId: expense.ownerId,
-        date: expense.date,
-        updatedAt: expense.updatedAt,
-      );
-    }).toList();
-
-    loadedIncomes = loadedIncomes.map((income) {
-      final actualName = participantName(
-        income.ownerId,
-        income.owner,
-      );
-
-      return Income(
-        id: income.id,
-        title: income.title,
-        amount: income.amount,
-        owner: actualName,
-        ownerId: income.ownerId,
-        date: income.date,
-        updatedAt: income.updatedAt,
-      );
-    }).toList();
-
-    // Сразу показываем локальные операции, не ожидая Supabase.
-    if (!mounted) return;
-
-    setState(() {
-      expenses
-        ..clear()
-        ..addAll(loadedExpenses);
-
-      incomes
-        ..clear()
-        ..addAll(loadedIncomes);
-    });
+    _isLoadingOperations = true;
 
     try {
-      final deletedOperations = await _loadDeletedOperations(prefs);
+      final prefs = await SharedPreferences.getInstance();
 
-      await _syncPendingOperations(
-        prefs,
-        loadedExpenses,
-        loadedIncomes,
-        deletedOperations,
-      );
+      List<Expense> loadedExpenses = [];
+      List<Income> loadedIncomes = [];
 
-      final response = await Supabase.instance.client
-          .from('operations')
-          .select()
-          .eq('household_id', widget.householdId);
+      final savedExpenses =
+          prefs.getString('ourbudget_expenses_${widget.householdId}');
+      final savedIncomes =
+          prefs.getString('ourbudget_incomes_${widget.householdId}');
 
-      final rows = List<Map<String, dynamic>>.from(response);
+      try {
+        if (savedExpenses != null) {
+          loadedExpenses = (jsonDecode(savedExpenses) as List)
+              .map((item) => Expense.fromJson(item as Map<String, dynamic>))
+              .toList();
+        }
 
-      for (final entry in deletedOperations.entries) {
-        try {
-          final matchingRows = rows.where(
-            (row) => row['id'] == entry.key,
-          );
+        if (savedIncomes != null) {
+          loadedIncomes = (jsonDecode(savedIncomes) as List)
+              .map((item) => Income.fromJson(item as Map<String, dynamic>))
+              .toList();
+        }
+      } catch (error) {
+        debugPrint('Ошибка чтения локальных операций: $error');
+      }
 
-          if (matchingRows.isEmpty) {
+      // Обновляем имена владельцев в локальном кэше по ownerId.
+      loadedExpenses = loadedExpenses.map((expense) {
+        final actualName = participantName(
+          expense.ownerId,
+          expense.owner,
+        );
+
+        return Expense(
+          id: expense.id,
+          title: expense.title,
+          category: expense.category,
+          amount: expense.amount,
+          owner: actualName,
+          ownerId: expense.ownerId,
+          date: expense.date,
+          updatedAt: expense.updatedAt,
+        );
+      }).toList();
+
+      loadedIncomes = loadedIncomes.map((income) {
+        final actualName = participantName(
+          income.ownerId,
+          income.owner,
+        );
+
+        return Income(
+          id: income.id,
+          title: income.title,
+          amount: income.amount,
+          owner: actualName,
+          ownerId: income.ownerId,
+          date: income.date,
+          updatedAt: income.updatedAt,
+        );
+      }).toList();
+
+      // Сразу показываем локальные операции, не ожидая Supabase.
+      if (!mounted) return;
+
+      setState(() {
+        expenses
+          ..clear()
+          ..addAll(loadedExpenses);
+
+        incomes
+          ..clear()
+          ..addAll(loadedIncomes);
+      });
+
+      try {
+        final deletedOperations = await _loadDeletedOperations(prefs);
+
+        await _syncPendingOperations(
+          prefs,
+          loadedExpenses,
+          loadedIncomes,
+          deletedOperations,
+        );
+
+        final response = await Supabase.instance.client
+            .from('operations')
+            .select()
+            .eq('household_id', widget.householdId);
+
+        final rows = List<Map<String, dynamic>>.from(response);
+
+        for (final entry in deletedOperations.entries) {
+          try {
+            final matchingRows = rows.where(
+              (row) => row['id'] == entry.key,
+            );
+
+            if (matchingRows.isEmpty) {
+              continue;
+            }
+
+            final serverDeletedAt = matchingRows.first['deleted_at'];
+
+            if (serverDeletedAt != null) {
+              continue;
+            }
+
+            await Supabase.instance.client
+                .from('operations')
+                .update({'deleted_at': entry.value})
+                .eq('id', entry.key)
+                .eq('household_id', widget.householdId);
+          } catch (error) {
+            debugPrint('Ошибка повторной синхронизации удаления: $error');
+          }
+        }
+
+        final mergedExpenses = <String, Expense>{};
+        final mergedIncomes = <String, Income>{};
+
+        for (final row in rows) {
+          final rowId = row['id'] as String;
+          final deletedAt = row['deleted_at'] as String?;
+
+          if (deletedAt != null) {
+            deletedOperations[rowId] = deletedAt;
             continue;
           }
 
-          final serverDeletedAt = matchingRows.first['deleted_at'];
-
-          if (serverDeletedAt != null) {
+          if (deletedOperations.containsKey(rowId)) {
             continue;
           }
 
-          await Supabase.instance.client
-              .from('operations')
-              .update({'deleted_at': entry.value})
-              .eq('id', entry.key)
-              .eq('household_id', widget.householdId);
-        } catch (error) {
-          debugPrint('Ошибка повторной синхронизации удаления: $error');
+          final date = DateTime.parse(row['operation_date'] as String);
+
+          if (row['type'] == 'expense') {
+            final expense = Expense(
+              id: row['id'] as String,
+              title: row['title'] as String,
+              category: (row['category'] as String?) ?? 'Другое',
+              amount: (row['amount'] as num).toDouble(),
+              owner: row['owner'] as String,
+              ownerId: row['owner_id'] as String?,
+              date: date,
+              updatedAt: DateTime.tryParse(row['updated_at'] as String? ?? ''),
+            );
+            mergedExpenses[expense.id] = expense;
+          } else if (row['type'] == 'income') {
+            final income = Income(
+              id: row['id'] as String,
+              title: row['title'] as String,
+              amount: (row['amount'] as num).toDouble(),
+              owner: row['owner'] as String,
+              ownerId: row['owner_id'] as String?,
+              date: date,
+              updatedAt: DateTime.tryParse(row['updated_at'] as String? ?? ''),
+            );
+            mergedIncomes[income.id] = income;
+          }
         }
+
+        final pendingOperations = await _loadPendingOperations(prefs);
+
+        for (final expense in loadedExpenses) {
+          if (pendingOperations.contains(expense.id) &&
+              !deletedOperations.containsKey(expense.id) &&
+              !mergedExpenses.containsKey(expense.id)) {
+            mergedExpenses[expense.id] = expense;
+          }
+        }
+
+        for (final income in loadedIncomes) {
+          if (pendingOperations.contains(income.id) &&
+              !deletedOperations.containsKey(income.id) &&
+              !mergedIncomes.containsKey(income.id)) {
+            mergedIncomes[income.id] = income;
+          }
+        }
+
+        await _saveDeletedOperations(deletedOperations);
+
+        loadedExpenses = mergedExpenses.values.toList();
+        loadedIncomes = mergedIncomes.values.toList();
+      } catch (error) {
+        debugPrint('Ошибка синхронизации с Supabase: $error');
       }
 
-      final mergedExpenses = <String, Expense>{};
-      final mergedIncomes = <String, Income>{};
+      await prefs.setString(
+        'ourbudget_expenses_${widget.householdId}',
+        jsonEncode(loadedExpenses.map((e) => e.toJson()).toList()),
+      );
 
-      for (final row in rows) {
-        final rowId = row['id'] as String;
-        final deletedAt = row['deleted_at'] as String?;
+      await prefs.setString(
+        'ourbudget_incomes_${widget.householdId}',
+        jsonEncode(loadedIncomes.map((e) => e.toJson()).toList()),
+      );
 
-        if (deletedAt != null) {
-          deletedOperations[rowId] = deletedAt;
-          continue;
-        }
+      if (!mounted) return;
 
-        if (deletedOperations.containsKey(rowId)) {
-          continue;
-        }
+      setState(() {
+        expenses
+          ..clear()
+          ..addAll(loadedExpenses);
 
-        final date = DateTime.parse(row['operation_date'] as String);
+        incomes
+          ..clear()
+          ..addAll(loadedIncomes);
+      });
+    } finally {
+      _isLoadingOperations = false;
 
-        if (row['type'] == 'expense') {
-          final expense = Expense(
-            id: row['id'] as String,
-            title: row['title'] as String,
-            category: (row['category'] as String?) ?? 'Другое',
-            amount: (row['amount'] as num).toDouble(),
-            owner: row['owner'] as String,
-            ownerId: row['owner_id'] as String?,
-            date: date,
-            updatedAt: DateTime.tryParse(row['updated_at'] as String? ?? ''),
-          );
-          mergedExpenses[expense.id] = expense;
-        } else if (row['type'] == 'income') {
-          final income = Income(
-            id: row['id'] as String,
-            title: row['title'] as String,
-            amount: (row['amount'] as num).toDouble(),
-            owner: row['owner'] as String,
-            ownerId: row['owner_id'] as String?,
-            date: date,
-            updatedAt: DateTime.tryParse(row['updated_at'] as String? ?? ''),
-          );
-          mergedIncomes[income.id] = income;
-        }
+      if (_reloadOperationsRequested && mounted) {
+        _reloadOperationsRequested = false;
+        _loadOperations();
       }
-
-      final pendingOperations = await _loadPendingOperations(prefs);
-
-      for (final expense in loadedExpenses) {
-        if (pendingOperations.contains(expense.id) &&
-            !deletedOperations.containsKey(expense.id) &&
-            !mergedExpenses.containsKey(expense.id)) {
-          mergedExpenses[expense.id] = expense;
-        }
-      }
-
-      for (final income in loadedIncomes) {
-        if (pendingOperations.contains(income.id) &&
-            !deletedOperations.containsKey(income.id) &&
-            !mergedIncomes.containsKey(income.id)) {
-          mergedIncomes[income.id] = income;
-        }
-      }
-
-      await _saveDeletedOperations(deletedOperations);
-
-      loadedExpenses = mergedExpenses.values.toList();
-      loadedIncomes = mergedIncomes.values.toList();
-    } catch (error) {
-      debugPrint('Ошибка синхронизации с Supabase: $error');
     }
-
-    await prefs.setString(
-      'ourbudget_expenses_${widget.householdId}',
-      jsonEncode(loadedExpenses.map((e) => e.toJson()).toList()),
-    );
-
-    await prefs.setString(
-      'ourbudget_incomes_${widget.householdId}',
-      jsonEncode(loadedIncomes.map((e) => e.toJson()).toList()),
-    );
-
-    if (!mounted) return;
-
-    setState(() {
-      expenses
-        ..clear()
-        ..addAll(loadedExpenses);
-
-      incomes
-        ..clear()
-        ..addAll(loadedIncomes);
-    });
   }
 
   Future<void> _saveExpenses({Expense? changedExpense}) async {
@@ -3759,6 +3785,8 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+
     _tokenRefreshSubscription?.cancel();
     _connectivitySubscription?.cancel();
 
