@@ -50,3 +50,9 @@ app.*.map.json
 # Local backup files
 *.backup
 *.bak
+
+# Node.js
+node_modules/
+
+# Supabase local temporary files
+supabase/.temp/

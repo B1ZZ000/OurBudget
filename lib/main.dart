@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
@@ -334,6 +335,8 @@ class _HouseholdGateState extends State<HouseholdGate> {
   }
 
   Future<void> _loadHousehold() async {
+    final prefs = await SharedPreferences.getInstance();
+
     try {
       final result = await Supabase.instance.client.rpc(
         'get_my_households',
@@ -341,17 +344,40 @@ class _HouseholdGateState extends State<HouseholdGate> {
 
       if (!mounted) return;
 
+      final household =
+          result.isNotEmpty ? Map<String, dynamic>.from(result.first) : null;
+
+      if (household != null) {
+        await prefs.setString(
+          'ourbudget_last_household_id',
+          household['household_id'] as String,
+        );
+      } else {
+        await prefs.remove('ourbudget_last_household_id');
+      }
+
+      if (!mounted) return;
+
       setState(() {
-        _household =
-            result.isNotEmpty ? Map<String, dynamic>.from(result.first) : null;
+        _household = household;
         _loading = false;
       });
     } catch (error) {
       if (!mounted) return;
+
+      final cachedHouseholdId = prefs.getString('ourbudget_last_household_id');
+
       setState(() {
-        _message = 'Не удалось загрузить общую книгу: $error';
+        _household = cachedHouseholdId == null
+            ? null
+            : {'household_id': cachedHouseholdId};
+        _message = cachedHouseholdId == null
+            ? 'Не удалось загрузить общую книгу: $error'
+            : null;
         _loading = false;
       });
+
+      debugPrint('Ошибка загрузки общей книги: $error');
     }
   }
 
@@ -846,9 +872,33 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   RealtimeChannel? _operationsChannel;
   StreamSubscription<String>? _tokenRefreshSubscription;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
   List<Map<String, dynamic>> householdProfiles = [];
 
   Future<void> _loadHouseholdProfiles() async {
+    final prefs = await SharedPreferences.getInstance();
+    final cacheKey = 'ourbudget_profiles_${widget.householdId}';
+
+    // Сначала загружаем сохранённые профили.
+    final savedProfiles = prefs.getString(cacheKey);
+
+    if (savedProfiles != null) {
+      try {
+        final profiles = List<Map<String, dynamic>>.from(
+          jsonDecode(savedProfiles),
+        );
+
+        if (!mounted) return;
+
+        setState(() {
+          householdProfiles = profiles;
+        });
+      } catch (error) {
+        debugPrint('Ошибка чтения локальных профилей: $error');
+      }
+    }
+
+    // Затем пробуем получить свежие профили из Supabase.
     try {
       final response = await Supabase.instance.client.rpc(
         'get_household_profiles',
@@ -858,6 +908,8 @@ class _HomePageState extends State<HomePage> {
       );
 
       final profiles = List<Map<String, dynamic>>.from(response);
+
+      await prefs.setString(cacheKey, jsonEncode(profiles));
 
       if (!mounted) return;
 
@@ -936,6 +988,18 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
 
+    _connectivitySubscription = Connectivity().onConnectivityChanged.listen(
+      (results) {
+        if (results.any((result) => result != ConnectivityResult.none)) {
+          debugPrint('СЕТЬ ВОССТАНОВЛЕНА — ЗАПУСК СИНХРОНИЗАЦИИ');
+          _loadOperations();
+        }
+      },
+      onError: (error) {
+        debugPrint('Ошибка отслеживания сети: $error');
+      },
+    );
+
     _registerDeviceForPushNotifications();
 
     _operationsChannel = Supabase.instance.client
@@ -955,8 +1019,9 @@ class _HomePageState extends State<HomePage> {
         )
         .subscribe();
 
-    _loadOperations();
-    _loadHouseholdProfiles();
+    _loadHouseholdProfiles().then((_) {
+      _loadOperations();
+    });
   }
 
   Map<String, dynamic> _operationToRow({
@@ -986,9 +1051,24 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _upsertOperation(Map<String, dynamic> row) async {
-    await Supabase.instance.client
-        .from('operations')
-        .upsert(row, onConflict: 'id');
+    final supabase = Supabase.instance.client;
+
+    await supabase.rpc(
+      'save_household_operation',
+      params: {
+        'p_id': row['id'],
+        'p_household_id': row['household_id'],
+        'p_created_by': row['created_by'],
+        'p_type': row['type'],
+        'p_title': row['title'],
+        'p_category': row['category'],
+        'p_amount': row['amount'],
+        'p_owner': row['owner'],
+        'p_owner_id': row['owner_id'],
+        'p_operation_date': row['operation_date'],
+        'p_updated_at': row['updated_at'],
+      },
+    );
   }
 
   String get _deletedOperationsKey =>
@@ -1016,6 +1096,98 @@ class _HomePageState extends State<HomePage> {
       _deletedOperationsKey,
       jsonEncode(deletedOperations),
     );
+  }
+
+  Future<Set<String>> _loadPendingOperations(SharedPreferences prefs) async {
+    final saved = prefs.getString(
+      'ourbudget_pending_operations_${widget.householdId}',
+    );
+
+    if (saved == null) return {};
+
+    try {
+      return Set<String>.from(jsonDecode(saved) as List);
+    } catch (error) {
+      debugPrint('Ошибка чтения очереди операций: $error');
+      return {};
+    }
+  }
+
+  Future<void> _savePendingOperations(Set<String> pendingOperations) async {
+    final prefs = await SharedPreferences.getInstance();
+
+    await prefs.setString(
+      'ourbudget_pending_operations_${widget.householdId}',
+      jsonEncode(pendingOperations.toList()),
+    );
+  }
+
+  Future<void> _syncPendingOperations(
+    SharedPreferences prefs,
+    List<Expense> loadedExpenses,
+    List<Income> loadedIncomes,
+    Map<String, String> deletedOperations,
+  ) async {
+    final pendingOperations = await _loadPendingOperations(prefs);
+
+    if (pendingOperations.isEmpty) return;
+
+    for (final id in pendingOperations.toList()) {
+      if (deletedOperations.containsKey(id)) {
+        pendingOperations.remove(id);
+        continue;
+      }
+
+      try {
+        final expense = loadedExpenses.where((item) => item.id == id);
+
+        if (expense.isNotEmpty) {
+          final item = expense.first;
+
+          await _upsertOperation(_operationToRow(
+            id: item.id,
+            type: 'expense',
+            title: item.title,
+            category: item.category,
+            amount: item.amount,
+            owner: item.owner,
+            ownerId: item.ownerId,
+            date: item.date,
+            updatedAt: item.updatedAt,
+          ));
+
+          pendingOperations.remove(id);
+          continue;
+        }
+
+        final income = loadedIncomes.where((item) => item.id == id);
+
+        if (income.isNotEmpty) {
+          final item = income.first;
+
+          await _upsertOperation(_operationToRow(
+            id: item.id,
+            type: 'income',
+            title: item.title,
+            category: null,
+            amount: item.amount,
+            owner: item.owner,
+            ownerId: item.ownerId,
+            date: item.date,
+            updatedAt: item.updatedAt,
+          ));
+
+          pendingOperations.remove(id);
+          continue;
+        }
+
+        pendingOperations.remove(id);
+      } catch (error) {
+        debugPrint('Ошибка повторной отправки операции $id: $error');
+      }
+    }
+
+    await _savePendingOperations(pendingOperations);
   }
 
   Future<bool> _deleteOperation(String id) async {
@@ -1068,11 +1240,88 @@ class _HomePageState extends State<HomePage> {
       debugPrint('Ошибка чтения локальных операций: $error');
     }
 
+    // Обновляем имена владельцев в локальном кэше по ownerId.
+    loadedExpenses = loadedExpenses.map((expense) {
+      final actualName = participantName(
+        expense.ownerId,
+        expense.owner,
+      );
+
+      return Expense(
+        id: expense.id,
+        title: expense.title,
+        category: expense.category,
+        amount: expense.amount,
+        owner: actualName,
+        ownerId: expense.ownerId,
+        date: expense.date,
+        updatedAt: expense.updatedAt,
+      );
+    }).toList();
+
+    loadedIncomes = loadedIncomes.map((income) {
+      final actualName = participantName(
+        income.ownerId,
+        income.owner,
+      );
+
+      return Income(
+        id: income.id,
+        title: income.title,
+        amount: income.amount,
+        owner: actualName,
+        ownerId: income.ownerId,
+        date: income.date,
+        updatedAt: income.updatedAt,
+      );
+    }).toList();
+
+    // Сразу показываем локальные операции, не ожидая Supabase.
+    if (!mounted) return;
+
+    setState(() {
+      expenses
+        ..clear()
+        ..addAll(loadedExpenses);
+
+      incomes
+        ..clear()
+        ..addAll(loadedIncomes);
+    });
+
     try {
       final deletedOperations = await _loadDeletedOperations(prefs);
 
+      await _syncPendingOperations(
+        prefs,
+        loadedExpenses,
+        loadedIncomes,
+        deletedOperations,
+      );
+
+      final response = await Supabase.instance.client
+          .from('operations')
+          .select()
+          .eq('household_id', widget.householdId);
+
+      final rows = List<Map<String, dynamic>>.from(response);
+
       for (final entry in deletedOperations.entries) {
         try {
+          final matchingRows = rows.where(
+            (row) => row['id'] == entry.key,
+          );
+
+          if (matchingRows.isEmpty) {
+            continue;
+          }
+
+          final serverDeletedAt = matchingRows.first['deleted_at'];
+
+          if (serverDeletedAt != null) {
+            continue;
+          }
+
           await Supabase.instance.client
               .from('operations')
               .update({'deleted_at': entry.value})
@@ -1082,12 +1331,6 @@ class _HomePageState extends State<HomePage> {
           debugPrint('Ошибка повторной синхронизации удаления: $error');
         }
       }
-      final response = await Supabase.instance.client
-          .from('operations')
-          .select()
-          .eq('household_id', widget.householdId);
-
-      final rows = List<Map<String, dynamic>>.from(response);
 
       final mergedExpenses = <String, Expense>{};
       final mergedIncomes = <String, Income>{};
@@ -1133,87 +1376,25 @@ class _HomePageState extends State<HomePage> {
         }
       }
 
-      await _saveDeletedOperations(deletedOperations);
-      final missingRows = <Map<String, dynamic>>[];
+      final pendingOperations = await _loadPendingOperations(prefs);
 
       for (final expense in loadedExpenses) {
-        if (deletedOperations.containsKey(expense.id)) {
-          continue;
-        }
-        final cloudExpense = mergedExpenses[expense.id];
-
-        if (cloudExpense == null ||
-            expense.updatedAt.isAfter(cloudExpense.updatedAt)) {
-          final mergedExpense = Expense(
-            id: expense.id,
-            title: expense.title,
-            category: expense.category,
-            amount: expense.amount,
-            owner: expense.owner,
-            ownerId: cloudExpense?.ownerId ?? expense.ownerId,
-            date: expense.date,
-            updatedAt: expense.updatedAt,
-          );
-
-          mergedExpenses[expense.id] = mergedExpense;
-
-          missingRows.add(_operationToRow(
-            id: mergedExpense.id,
-            type: 'expense',
-            title: mergedExpense.title,
-            category: mergedExpense.category,
-            amount: mergedExpense.amount,
-            owner: mergedExpense.owner,
-            ownerId: mergedExpense.ownerId,
-            date: mergedExpense.date,
-            updatedAt: mergedExpense.updatedAt,
-          ));
+        if (pendingOperations.contains(expense.id) &&
+            !deletedOperations.containsKey(expense.id) &&
+            !mergedExpenses.containsKey(expense.id)) {
+          mergedExpenses[expense.id] = expense;
         }
       }
 
       for (final income in loadedIncomes) {
-        if (deletedOperations.containsKey(income.id)) {
-          continue;
-        }
-        final cloudIncome = mergedIncomes[income.id];
-
-        if (cloudIncome == null ||
-            income.updatedAt.isAfter(cloudIncome.updatedAt)) {
-          final mergedIncome = Income(
-            id: income.id,
-            title: income.title,
-            amount: income.amount,
-            owner: income.owner,
-            ownerId: cloudIncome?.ownerId ?? income.ownerId,
-            date: income.date,
-            updatedAt: income.updatedAt,
-          );
-
-          mergedIncomes[income.id] = mergedIncome;
-
-          missingRows.add(_operationToRow(
-            id: mergedIncome.id,
-            type: 'income',
-            title: mergedIncome.title,
-            category: null,
-            amount: mergedIncome.amount,
-            owner: mergedIncome.owner,
-            ownerId: mergedIncome.ownerId,
-            date: mergedIncome.date,
-            updatedAt: mergedIncome.updatedAt,
-          ));
+        if (pendingOperations.contains(income.id) &&
+            !deletedOperations.containsKey(income.id) &&
+            !mergedIncomes.containsKey(income.id)) {
+          mergedIncomes[income.id] = income;
         }
       }
 
-      if (missingRows.isNotEmpty) {
-        try {
-          await Supabase.instance.client
-              .from('operations')
-              .upsert(missingRows, onConflict: 'id');
-        } catch (error) {
-          debugPrint('Ошибка отправки локальных операций: $error');
-        }
-      }
+      await _saveDeletedOperations(deletedOperations);
 
       loadedExpenses = mergedExpenses.values.toList();
       loadedIncomes = mergedIncomes.values.toList();
@@ -1244,7 +1425,7 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  Future<void> _saveExpenses() async {
+  Future<void> _saveExpenses({Expense? changedExpense}) async {
     final prefs = await SharedPreferences.getInstance();
     final deletedOperations = await _loadDeletedOperations(prefs);
 
@@ -1253,29 +1434,38 @@ class _HomePageState extends State<HomePage> {
       jsonEncode(expenses.map((expense) => expense.toJson()).toList()),
     );
 
+    if (changedExpense == null ||
+        deletedOperations.containsKey(changedExpense.id)) {
+      return;
+    }
+
+    final pendingOperations = await _loadPendingOperations(prefs);
+    pendingOperations.add(changedExpense.id);
+    await _savePendingOperations(pendingOperations);
+
     try {
-      for (final expense in expenses) {
-        if (deletedOperations.containsKey(expense.id)) {
-          continue;
-        }
-        await _upsertOperation(_operationToRow(
-          id: expense.id,
-          type: 'expense',
-          title: expense.title,
-          category: expense.category,
-          amount: expense.amount,
-          owner: expense.owner,
-          ownerId: expense.ownerId,
-          date: expense.date,
-          updatedAt: expense.updatedAt,
-        ));
-      }
+      await _upsertOperation(_operationToRow(
+        id: changedExpense.id,
+        type: 'expense',
+        title: changedExpense.title,
+        category: changedExpense.category,
+        amount: changedExpense.amount,
+        owner: changedExpense.owner,
+        ownerId: changedExpense.ownerId,
+        date: changedExpense.date,
+        updatedAt: changedExpense.updatedAt,
+      ));
+
+      pendingOperations.remove(changedExpense.id);
+      await _savePendingOperations(pendingOperations);
+
+      await _loadOperations();
     } catch (error) {
-      debugPrint('Ошибка отправки расходов в Supabase: $error');
+      debugPrint('Ошибка отправки расхода в Supabase: $error');
     }
   }
 
-  Future<void> _saveIncomes() async {
+  Future<void> _saveIncomes({Income? changedIncome}) async {
     final prefs = await SharedPreferences.getInstance();
     final deletedOperations = await _loadDeletedOperations(prefs);
 
@@ -1284,25 +1474,34 @@ class _HomePageState extends State<HomePage> {
       jsonEncode(incomes.map((income) => income.toJson()).toList()),
     );
 
+    if (changedIncome == null ||
+        deletedOperations.containsKey(changedIncome.id)) {
+      return;
+    }
+
+    final pendingOperations = await _loadPendingOperations(prefs);
+    pendingOperations.add(changedIncome.id);
+    await _savePendingOperations(pendingOperations);
+
     try {
-      for (final income in incomes) {
-        if (deletedOperations.containsKey(income.id)) {
-          continue;
-        }
-        await _upsertOperation(_operationToRow(
-          id: income.id,
-          type: 'income',
-          title: income.title,
-          category: null,
-          amount: income.amount,
-          owner: income.owner,
-          ownerId: income.ownerId,
-          date: income.date,
-          updatedAt: income.updatedAt,
-        ));
-      }
+      await _upsertOperation(_operationToRow(
+        id: changedIncome.id,
+        type: 'income',
+        title: changedIncome.title,
+        category: null,
+        amount: changedIncome.amount,
+        owner: changedIncome.owner,
+        ownerId: changedIncome.ownerId,
+        date: changedIncome.date,
+        updatedAt: changedIncome.updatedAt,
+      ));
+
+      pendingOperations.remove(changedIncome.id);
+      await _savePendingOperations(pendingOperations);
+
+      await _loadOperations();
     } catch (error) {
-      debugPrint('Ошибка отправки доходов в Supabase: $error');
+      debugPrint('Ошибка отправки дохода в Supabase: $error');
     }
   }
 
@@ -1589,6 +1788,7 @@ class _HomePageState extends State<HomePage> {
                     owner: owner,
                     ownerId: ownerId,
                     date: date,
+                    updatedAt: DateTime.now(),
                   ),
                 );
               },
@@ -1615,7 +1815,7 @@ class _HomePageState extends State<HomePage> {
         }
       });
 
-      await _saveExpenses();
+      await _saveExpenses(changedExpense: result);
     }
   }
 
@@ -1775,6 +1975,7 @@ class _HomePageState extends State<HomePage> {
                     owner: owner,
                     ownerId: ownerId,
                     date: date,
+                    updatedAt: DateTime.now(),
                   ),
                 );
               },
@@ -1802,7 +2003,7 @@ class _HomePageState extends State<HomePage> {
         }
       });
 
-      await _saveIncomes();
+      await _saveIncomes(changedIncome: result);
     }
   }
 
@@ -2848,7 +3049,7 @@ class _HomePageState extends State<HomePage> {
   Widget _operationsPage() {
     final operations = <MapEntry<DateTime, Widget>>[];
 
-    if (operationFilter != 'Расходы') {
+    if (operationFilter != 'Доходы') {
       for (final expense in visibleExpenses) {
         operations.add(
           MapEntry(expense.date, _expenseTile(expense)),
@@ -2856,7 +3057,7 @@ class _HomePageState extends State<HomePage> {
       }
     }
 
-    if (operationFilter != 'Доходы') {
+    if (operationFilter != 'Расходы') {
       for (final income in visibleIncomes) {
         operations.add(
           MapEntry(income.date, _incomeTile(income)),
@@ -3559,6 +3760,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _tokenRefreshSubscription?.cancel();
+    _connectivitySubscription?.cancel();
 
     if (_operationsChannel != null) {
       Supabase.instance.client.removeChannel(_operationsChannel!);
