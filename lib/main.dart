@@ -875,6 +875,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final ScrollController _pageScrollController = ScrollController();
   RealtimeChannel? _operationsChannel;
   RealtimeChannel? _operationNotificationsChannel;
+  RealtimeChannel? _monthlyBudgetChannel;
   StreamSubscription<String>? _tokenRefreshSubscription;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
   List<Map<String, dynamic>> householdProfiles = [];
@@ -1193,6 +1194,26 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
           callback: (payload) {
             _loadOperations();
+          },
+        )
+        .subscribe();
+
+    _monthlyBudgetChannel = Supabase.instance.client
+        .channel('monthly-budget-household-${widget.householdId}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'monthly_budgets',
+          callback: (payload) {
+            _loadMonthlyBudget();
+          },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'monthly_budget_categories',
+          callback: (payload) {
+            _loadMonthlyBudget();
           },
         )
         .subscribe();
@@ -3819,9 +3840,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     category,
                     money(spent),
                     planned > 0
-                        ? 'План: ${money(planned)} · ${difference >= 0 ? 'Осталось: ${money(difference)}' : 'Превышение: ${money(difference.abs())}'}'
+                        ? 'Общий лимит: ${money(planned)} · ${difference < 0 ? 'Превышение: ' : 'Остаток: '}'
                         : 'Лимит не установлен',
                     _categoryIcon(category),
+                    subtitleValue: planned > 0 ? money(difference.abs()) : null,
+                    subtitleValueColor:
+                        difference < 0 ? Colors.redAccent : Colors.green,
                   ),
                 ),
               );
@@ -4165,9 +4189,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 category,
                 money(spent),
                 planned > 0
-                    ? 'Общий лимит: ${money(planned)} · ${difference >= 0 ? 'Остаток: ${money(difference)}' : 'Превышение: ${money(difference.abs())}'}'
+                    ? 'Общий лимит: ${money(planned)} · ${difference < 0 ? 'Превышение: ' : 'Остаток: '}'
                     : 'Лимит не установлен',
                 _categoryIcon(category),
+                subtitleValue: planned > 0 ? money(difference.abs()) : null,
+                subtitleValueColor:
+                    difference < 0 ? Colors.redAccent : Colors.green,
               ),
             );
           }),
@@ -4437,8 +4464,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     String title,
     String value,
     String subtitle,
-    IconData icon,
-  ) {
+    IconData icon, {
+    Color? subtitleColor,
+    String? subtitleValue,
+    Color? subtitleValueColor,
+  }) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -4473,7 +4503,32 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   ),
                 ),
                 const SizedBox(height: 3),
-                Text(subtitle, style: TextStyle(color: _muted, fontSize: 10)),
+                subtitleValue == null
+                    ? Text(
+                        subtitle,
+                        style: TextStyle(
+                          color: subtitleColor ?? _muted,
+                          fontSize: 12,
+                        ),
+                      )
+                    : Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(text: subtitle),
+                            TextSpan(
+                              text: subtitleValue,
+                              style: TextStyle(
+                                color: subtitleValueColor ?? _muted,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                        style: TextStyle(
+                          color: subtitleColor ?? _muted,
+                          fontSize: 12,
+                        ),
+                      ),
               ],
             ),
           ),
@@ -4543,6 +4598,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
     if (_operationsChannel != null) {
       Supabase.instance.client.removeChannel(_operationsChannel!);
+    }
+
+    if (_monthlyBudgetChannel != null) {
+      Supabase.instance.client.removeChannel(_monthlyBudgetChannel!);
     }
 
     if (_operationNotificationsChannel != null) {
