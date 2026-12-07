@@ -872,10 +872,19 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _isLoadingOperations = false;
   bool _reloadOperationsRequested = false;
+  final ScrollController _pageScrollController = ScrollController();
   RealtimeChannel? _operationsChannel;
+  RealtimeChannel? _operationNotificationsChannel;
   StreamSubscription<String>? _tokenRefreshSubscription;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
   List<Map<String, dynamic>> householdProfiles = [];
+
+  // Состояние месячного планирования.
+  String? _monthlyBudgetId;
+  double _plannedMonthlyBudget = 0;
+  Map<String, double> _plannedCategoryBudgets = {};
+  bool _isLoadingMonthlyBudget = false;
+  String _reportOwnerFilter = 'Все';
 
   Future<void> _loadHouseholdProfiles() async {
     final prefs = await SharedPreferences.getInstance();
@@ -920,6 +929,79 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       });
     } catch (error) {
       debugPrint('Ошибка загрузки профилей: $error');
+    }
+  }
+
+  Future<void> _loadMonthlyBudget() async {
+    final selectedMonth = month;
+    final monthDate = DateTime(
+      selectedMonth.year,
+      selectedMonth.month,
+    ).toIso8601String().substring(0, 10);
+
+    if (mounted) {
+      setState(() {
+        _isLoadingMonthlyBudget = true;
+      });
+    }
+
+    try {
+      final budget = await Supabase.instance.client
+          .from('monthly_budgets')
+          .select('id, amount')
+          .eq('household_id', widget.householdId)
+          .eq('month', monthDate)
+          .maybeSingle();
+
+      if (!mounted ||
+          month.year != selectedMonth.year ||
+          month.month != selectedMonth.month) {
+        return;
+      }
+
+      if (budget == null) {
+        setState(() {
+          _monthlyBudgetId = null;
+          _plannedMonthlyBudget = 0;
+          _plannedCategoryBudgets = {};
+        });
+        return;
+      }
+
+      final categoryRows = await Supabase.instance.client
+          .from('monthly_budget_categories')
+          .select('category, amount')
+          .eq('budget_id', budget['id'])
+          .eq('household_id', widget.householdId);
+
+      if (!mounted ||
+          month.year != selectedMonth.year ||
+          month.month != selectedMonth.month) {
+        return;
+      }
+
+      final categoryBudgets = <String, double>{};
+
+      for (final row in categoryRows) {
+        categoryBudgets[row['category'] as String] =
+            (row['amount'] as num).toDouble();
+      }
+
+      setState(() {
+        _monthlyBudgetId = budget['id'] as String;
+        _plannedMonthlyBudget = (budget['amount'] as num).toDouble();
+        _plannedCategoryBudgets = categoryBudgets;
+      });
+    } catch (error) {
+      debugPrint('Ошибка загрузки месячного бюджета: $error');
+    } finally {
+      if (mounted &&
+          month.year == selectedMonth.year &&
+          month.month == selectedMonth.month) {
+        setState(() {
+          _isLoadingMonthlyBudget = false;
+        });
+      }
     }
   }
 
@@ -986,6 +1068,90 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _handleNotificationTap(RemoteMessage message) async {
+    final data = message.data;
+
+    final operationId = data['operation_id'];
+    final operationType = data['operation_type'];
+    final action = data['action'];
+
+    if (operationId == null ||
+        (operationType != 'expense' && operationType != 'income')) {
+      debugPrint('В уведомлении отсутствуют корректные данные операции');
+      return;
+    }
+
+    await _loadOperations();
+
+    while (_isLoadingOperations) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+
+    if (!mounted) return;
+
+    DateTime? operationDate;
+
+    if (operationType == 'expense') {
+      for (final expense in expenses) {
+        if (expense.id == operationId) {
+          operationDate = expense.date;
+          break;
+        }
+      }
+    } else {
+      for (final income in incomes) {
+        if (income.id == operationId) {
+          operationDate = income.date;
+          break;
+        }
+      }
+    }
+
+    setState(() {
+      tab = 1;
+      operationFilter = operationType == 'expense' ? 'Расходы' : 'Доходы';
+
+      if (operationDate != null) {
+        month = DateTime(operationDate.year, operationDate.month);
+        _highlightedOperationId = operationId;
+        _highlightedOperationType = operationType;
+        _highlightedOperationKey = GlobalKey();
+      } else {
+        _highlightedOperationId = null;
+        _highlightedOperationType = null;
+      }
+    });
+
+    if (operationDate != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+
+        final targetContext = _highlightedOperationKey?.currentContext;
+
+        if (targetContext != null) {
+          Scrollable.ensureVisible(
+            targetContext,
+            duration: const Duration(milliseconds: 450),
+            curve: Curves.easeInOut,
+            alignment: 0.25,
+          );
+        }
+      });
+    }
+
+    if (operationDate == null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            action == 'deleted'
+                ? 'Эта операция уже удалена'
+                : 'Не удалось найти эту операцию',
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -1006,6 +1172,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
     _registerDeviceForPushNotifications();
 
+    FirebaseMessaging.onMessageOpenedApp.listen(_handleNotificationTap);
+
+    FirebaseMessaging.instance.getInitialMessage().then((message) {
+      if (message != null) {
+        _handleNotificationTap(message);
+      }
+    });
+
     _operationsChannel = Supabase.instance.client
         .channel('operations-household-${widget.householdId}')
         .onPostgresChanges(
@@ -1023,8 +1197,70 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         )
         .subscribe();
 
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      _operationNotificationsChannel = Supabase.instance.client
+          .channel('operation-notifications-${widget.householdId}')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.insert,
+            schema: 'public',
+            table: 'operation_notification_events',
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: 'household_id',
+              value: widget.householdId,
+            ),
+            callback: (payload) {
+              debugPrint(
+                'Realtime: получено событие operation_notification_events: '
+                '${payload.newRecord}',
+              );
+
+              final event = payload.newRecord;
+              final actorId = event['actor_id']?.toString();
+
+              if (actorId == null ||
+                  actorId == Supabase.instance.client.auth.currentUser?.id) {
+                return;
+              }
+
+              final action = event['action']?.toString() ?? '';
+              final type = event['operation_type']?.toString() ?? '';
+              final title = event['title']?.toString() ?? 'Операция';
+              final amount = event['amount']?.toString() ?? '0';
+
+              final actionLabels = {
+                'created': 'добавил',
+                'updated': 'изменил',
+                'deleted': 'удалил',
+              };
+
+              final typeLabels = {
+                'expense': 'расход',
+                'income': 'доход',
+              };
+
+              final actionLabel = actionLabels[action] ?? 'изменил';
+              final typeLabel = typeLabels[type] ?? 'операцию';
+
+              WindowsNotifications.show(
+                id: DateTime.now().millisecondsSinceEpoch.remainder(2147483647),
+                title: 'Изменение бюджета: $typeLabel',
+                body: '$actionLabel $typeLabel: $title — $amount ₽',
+              );
+            },
+          )
+          .subscribe((status, error) {
+        debugPrint('Realtime уведомлений: $status');
+
+        if (error != null) {
+          debugPrint('Ошибка Realtime уведомлений: $error');
+        }
+      });
+    }
+
     _loadHouseholdProfiles().then((_) {
       _loadOperations();
+      _loadMonthlyBudget();
     });
   }
 
@@ -1535,6 +1771,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int tab = 0;
   String operationFilter = 'Все';
 
+  String? _highlightedOperationId;
+  String? _highlightedOperationType;
+  GlobalKey? _highlightedOperationKey;
+
   final List<Expense> expenses = [];
   final List<Income> incomes = [];
 
@@ -1599,7 +1839,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       '${date.month.toString().padLeft(2, '0')}.${date.year}';
 
   void changeMonth(int delta) {
-    setState(() => month = DateTime(month.year, month.month + delta));
+    setState(() {
+      month = DateTime(month.year, month.month + delta);
+      _monthlyBudgetId = null;
+      _plannedMonthlyBudget = 0;
+      _plannedCategoryBudgets = {};
+    });
+
+    _loadMonthlyBudget();
   }
 
   Future<void> addExpense({Expense? editingExpense}) async {
@@ -2196,9 +2443,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           const SizedBox(height: 12),
           _navItem(0, Icons.grid_view_rounded, 'Главная'),
           _navItem(1, Icons.receipt_long_rounded, 'Операции'),
-          _navItem(2, Icons.insert_chart_outlined_rounded, 'Статистика'),
-          _navItem(3, Icons.description_outlined, 'Отчёты'),
-          _navItem(4, Icons.settings_outlined, 'Настройки'),
+          _navItem(2, Icons.account_balance_wallet_outlined, 'Планирование'),
+          _navItem(3, Icons.insert_chart_outlined_rounded, 'Статистика'),
+          _navItem(4, Icons.description_outlined, 'Отчёты'),
+          _navItem(5, Icons.settings_outlined, 'Настройки'),
           const Spacer(),
           Container(
             padding: const EdgeInsets.all(14),
@@ -2364,6 +2612,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               [
                 'Обзор бюджета',
                 'История операций',
+                'Планирование',
                 'Статистика',
                 'Отчёты',
                 'Настройки'
@@ -2460,6 +2709,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           label: 'Операции',
         ),
         NavigationDestination(
+          icon: Icon(Icons.account_balance_wallet_outlined),
+          label: 'Планирование',
+        ),
+        NavigationDestination(
           icon: Icon(Icons.insert_chart_outlined),
           label: 'Статистика',
         ),
@@ -2481,18 +2734,40 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1180),
         child: ListView(
+          controller: _pageScrollController,
           padding: EdgeInsets.fromLTRB(horizontal, 25, horizontal, 110),
           children: [
-            if (tab == 0)
-              _dashboard(desktop)
-            else if (tab == 1)
-              _operationsPage()
-            else if (tab == 2)
-              _statisticsPage()
-            else if (tab == 3)
-              _reportsPage()
-            else
-              _settingsPage(),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 150),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) {
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0.015, 0),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                );
+              },
+              child: KeyedSubtree(
+                key: ValueKey<int>(tab),
+                child: tab == 0
+                    ? _dashboard(desktop)
+                    : tab == 1
+                        ? _operationsPage()
+                        : tab == 2
+                            ? _planningPage()
+                            : tab == 3
+                                ? _statisticsPage()
+                                : tab == 4
+                                    ? _reportsPage()
+                                    : _settingsPage(),
+              ),
+            ),
           ],
         ),
       ),
@@ -2845,13 +3120,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Widget _expenseTile(Expense expense) {
     final icon = _categoryIcon(expense.category);
-    return Container(
+    final isHighlighted = _highlightedOperationId == expense.id &&
+        _highlightedOperationType == 'expense';
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOutCubic,
+      key: isHighlighted ? _highlightedOperationKey : null,
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
       decoration: BoxDecoration(
-        color: _surface,
+        color: isHighlighted ? _gold.withValues(alpha: 0.10) : _surface,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: _line.withValues(alpha: 0.75)),
+        border: Border.all(
+          color: isHighlighted ? _gold : _line.withValues(alpha: 0.75),
+          width: isHighlighted ? 1.8 : 1,
+        ),
       ),
       child: Row(
         children: [
@@ -2922,13 +3206,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Widget _incomeTile(Income income) {
+    final isHighlighted = _highlightedOperationId == income.id &&
+        _highlightedOperationType == 'income';
+
     return Container(
+      key: isHighlighted ? _highlightedOperationKey : null,
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
       decoration: BoxDecoration(
-        color: _surface,
+        color: isHighlighted ? _gold.withValues(alpha: 0.10) : _surface,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: _line.withValues(alpha: 0.75)),
+        border: Border.all(
+          color: isHighlighted ? _gold : _line.withValues(alpha: 0.75),
+          width: isHighlighted ? 1.8 : 1,
+        ),
       ),
       child: Row(
         children: [
@@ -3133,6 +3424,453 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _editMonthlyBudget() async {
+    final controller = TextEditingController(
+      text: _plannedMonthlyBudget > 0
+          ? _plannedMonthlyBudget.toStringAsFixed(2)
+          : '',
+    );
+
+    final result = await showDialog<double>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _surface2,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(color: _line),
+        ),
+        title: const Text(
+          'Бюджет на месяц',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        content: SizedBox(
+          width: 360,
+          child: TextField(
+            controller: controller,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(
+              decimal: true,
+            ),
+            decoration: const InputDecoration(
+              labelText: 'Сумма бюджета',
+              suffixText: '₽',
+              prefixIcon: Icon(Icons.account_balance_wallet_outlined),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final normalized = controller.text
+                  .trim()
+                  .replaceAll(' ', '')
+                  .replaceAll(',', '.');
+              final amount = double.tryParse(normalized);
+
+              if (amount == null || !amount.isFinite || amount < 0) {
+                ScaffoldMessenger.of(dialogContext).showSnackBar(
+                  const SnackBar(
+                    content: Text('Введите корректную сумму'),
+                  ),
+                );
+                return;
+              }
+
+              Navigator.pop(dialogContext, amount);
+            },
+            child: const Text('Сохранить'),
+          ),
+        ],
+      ),
+    );
+
+    controller.dispose();
+
+    if (result == null || !mounted) return;
+
+    try {
+      final monthDate =
+          DateTime(month.year, month.month).toIso8601String().substring(0, 10);
+
+      final savedBudget = await Supabase.instance.client
+          .from('monthly_budgets')
+          .upsert(
+            {
+              'household_id': widget.householdId,
+              'month': monthDate,
+              'amount': result,
+            },
+            onConflict: 'household_id,month',
+          )
+          .select('id, amount')
+          .single();
+
+      if (!mounted) return;
+
+      setState(() {
+        _monthlyBudgetId = savedBudget['id'] as String;
+        _plannedMonthlyBudget = (savedBudget['amount'] as num).toDouble();
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Месячный бюджет сохранён')),
+      );
+    } catch (error) {
+      debugPrint('Ошибка сохранения месячного бюджета: $error');
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Не удалось сохранить бюджет')),
+      );
+    }
+  }
+
+  Future<void> _editCategoryBudget({String? editingCategory}) async {
+    if (_monthlyBudgetId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Сначала установите общий бюджет на месяц'),
+        ),
+      );
+      return;
+    }
+
+    final controller = TextEditingController(
+      text: editingCategory != null
+          ? (_plannedCategoryBudgets[editingCategory] ?? 0).toStringAsFixed(2)
+          : '',
+    );
+
+    String selectedCategory = editingCategory ?? _expenseCategories.first;
+
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refreshDialog) => AlertDialog(
+          backgroundColor: _surface2,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+            side: BorderSide(color: _line),
+          ),
+          title: Text(
+            editingCategory == null ? 'Новый лимит' : 'Лимит категории',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          content: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: selectedCategory,
+                  decoration: const InputDecoration(
+                    labelText: 'Категория',
+                    prefixIcon: Icon(Icons.category_outlined),
+                  ),
+                  items: _expenseCategories.map((category) {
+                    return DropdownMenuItem(
+                      value: category,
+                      child: Text(category),
+                    );
+                  }).toList(),
+                  onChanged: editingCategory != null
+                      ? null
+                      : (value) {
+                          if (value != null) {
+                            refreshDialog(() {
+                              selectedCategory = value;
+                            });
+                          }
+                        },
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Лимит на месяц',
+                    suffixText: '₽',
+                    prefixIcon: Icon(Icons.payments_outlined),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            if (editingCategory != null)
+              TextButton.icon(
+                onPressed: () {
+                  Navigator.pop(dialogContext, {
+                    'category': selectedCategory,
+                    'delete': true,
+                  });
+                },
+                icon: const Icon(Icons.delete_outline, color: Colors.red),
+                label: const Text(
+                  'Удалить лимит',
+                  style: TextStyle(color: Colors.red),
+                ),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final normalized = controller.text
+                    .trim()
+                    .replaceAll(' ', '')
+                    .replaceAll(',', '.');
+                final amount = double.tryParse(normalized);
+
+                if (amount == null || !amount.isFinite || amount <= 0) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    const SnackBar(
+                      content: Text('Введите сумму больше нуля'),
+                    ),
+                  );
+                  return;
+                }
+
+                Navigator.pop(dialogContext, {
+                  'category': selectedCategory,
+                  'amount': amount,
+                });
+              },
+              child: const Text('Сохранить'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    controller.dispose();
+
+    if (result == null || !mounted) return;
+
+    if (result['delete'] == true) {
+      try {
+        await Supabase.instance.client
+            .from('monthly_budget_categories')
+            .delete()
+            .eq('budget_id', _monthlyBudgetId!)
+            .eq('category', result['category']);
+
+        if (!mounted) return;
+
+        setState(() {
+          _plannedCategoryBudgets.remove(
+            result['category'] as String,
+          );
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Лимит удалён')),
+        );
+      } catch (error) {
+        debugPrint('Ошибка удаления лимита: $error');
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Не удалось удалить лимит')),
+        );
+      }
+
+      return;
+    }
+
+    try {
+      await Supabase.instance.client.from('monthly_budget_categories').upsert(
+        {
+          'budget_id': _monthlyBudgetId,
+          'household_id': widget.householdId,
+          'category': result['category'],
+          'amount': result['amount'],
+        },
+        onConflict: 'budget_id,category',
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _plannedCategoryBudgets[result['category'] as String] =
+            result['amount'] as double;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Лимит категории сохранён')),
+      );
+    } catch (error) {
+      debugPrint('Ошибка сохранения лимита категории: $error');
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Не удалось сохранить лимит')),
+      );
+    }
+  }
+
+  Widget _planningPage() {
+    final actual = total;
+    final remaining = _plannedMonthlyBudget - actual;
+
+    final plannedCategoryTotal = _plannedCategoryBudgets.values.fold<double>(
+      0,
+      (sum, amount) => sum + amount,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _monthSelector(),
+        const SizedBox(height: 20),
+        if (_isLoadingMonthlyBudget)
+          const Center(child: CircularProgressIndicator())
+        else ...[
+          _statCard(
+            'Бюджет на месяц',
+            money(_plannedMonthlyBudget),
+            'Общий план расходов семьи',
+            Icons.account_balance_wallet_outlined,
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton.icon(
+              onPressed: _editMonthlyBudget,
+              icon: const Icon(Icons.edit_outlined, size: 18),
+              label: const Text('Изменить бюджет'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _statCard(
+            'Фактические расходы',
+            money(actual),
+            'Все расходы за выбранный месяц',
+            Icons.trending_down,
+          ),
+          const SizedBox(height: 12),
+          _statCard(
+            remaining >= 0 ? 'Остаток бюджета' : 'Перерасход',
+            money(remaining.abs()),
+            remaining >= 0
+                ? 'Осталось до конца бюджета'
+                : 'План превышен на эту сумму',
+            remaining >= 0
+                ? Icons.savings_outlined
+                : Icons.warning_amber_rounded,
+          ),
+          const SizedBox(height: 24),
+          _sectionHeading(
+            'Лимиты по категориям',
+            '',
+            () {},
+          ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton.icon(
+              onPressed:
+                  _monthlyBudgetId == null ? null : () => _editCategoryBudget(),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Добавить лимит'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (_plannedCategoryBudgets.isEmpty && visibleExpenses.isEmpty)
+            _emptyState('Пока нет лимитов и расходов за этот месяц')
+          else ...[
+            ..._expenseCategories
+                .where(
+              (category) =>
+                  _plannedCategoryBudgets.containsKey(category) ||
+                  visibleExpenses.any((e) => e.category == category),
+            )
+                .map((category) {
+              final planned = _plannedCategoryBudgets[category] ?? 0;
+              final spent = visibleExpenses
+                  .where((e) => e.category == category)
+                  .fold<double>(0, (sum, e) => sum + e.amount);
+
+              final difference = planned - spent;
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: planned > 0
+                      ? () => _editCategoryBudget(
+                            editingCategory: category,
+                          )
+                      : null,
+                  child: _statCard(
+                    category,
+                    money(spent),
+                    planned > 0
+                        ? 'План: ${money(planned)} · ${difference >= 0 ? 'Осталось: ${money(difference)}' : 'Превышение: ${money(difference.abs())}'}'
+                        : 'Лимит не установлен',
+                    _categoryIcon(category),
+                  ),
+                ),
+              );
+            }),
+          ],
+          const SizedBox(height: 20),
+          if (plannedCategoryTotal > _plannedMonthlyBudget)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.red.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: Colors.red.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.warning_amber_rounded,
+                    color: Colors.red,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Лимиты по категориям превышают общий бюджет на ${money(plannedCategoryTotal - _plannedMonthlyBudget)}',
+                      style: const TextStyle(
+                        color: Colors.red,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          _statCard(
+            'Нераспределённый бюджет',
+            money(_plannedMonthlyBudget - plannedCategoryTotal),
+            plannedCategoryTotal > _plannedMonthlyBudget
+                ? 'Сумма лимитов превышает общий бюджет'
+                : 'Не распределено по категориям',
+            Icons.pie_chart_outline_rounded,
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _statisticsPage() {
     final firstProfile =
         householdProfiles.isNotEmpty ? householdProfiles[0] : null;
@@ -3318,21 +4056,92 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
+  List<Expense> get _reportExpenses {
+    if (_reportOwnerFilter == 'Все') {
+      return visibleExpenses;
+    }
+
+    return visibleExpenses
+        .where((expense) => expense.ownerId == _reportOwnerFilter)
+        .toList();
+  }
+
+  double get _reportTotal {
+    return _reportExpenses.fold<double>(
+      0,
+      (sum, expense) => sum + expense.amount,
+    );
+  }
+
+  Map<String, double> get _reportCategoryTotals {
+    final result = <String, double>{};
+
+    for (final expense in _reportExpenses) {
+      result.update(
+        expense.category,
+        (value) => value + expense.amount,
+        ifAbsent: () => expense.amount,
+      );
+    }
+
+    return result;
+  }
+
   Widget _reportsPage() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _monthSelector(),
+        const SizedBox(height: 16),
+        Text(
+          'Отчёт для',
+          style: TextStyle(
+            color: _text,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('Вся семья'),
+              selected: _reportOwnerFilter == 'Все',
+              onSelected: (_) {
+                setState(() {
+                  _reportOwnerFilter = 'Все';
+                });
+              },
+            ),
+            ...householdProfiles.map((profile) {
+              final participantId = profile['user_id'] as String;
+              final participantName = profile['display_name'] as String;
+
+              return ChoiceChip(
+                label: Text(participantName),
+                selected: _reportOwnerFilter == participantId,
+                onSelected: (_) {
+                  setState(() {
+                    _reportOwnerFilter = participantId;
+                  });
+                },
+              );
+            }),
+          ],
+        ),
         const SizedBox(height: 22),
         _statCard(
           'Итог за месяц',
-          money(total),
-          'Отчёт по общей книге расходов',
+          money(_reportTotal),
+          _reportOwnerFilter == 'Все'
+              ? 'Расходы всей семьи'
+              : 'Расходы выбранного участника',
           Icons.description_outlined,
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 24),
         Text(
-          'Экспорт отчётов',
+          'Расходы по категориям',
           style: TextStyle(
             color: _text,
             fontSize: 16,
@@ -3340,29 +4149,29 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
         ),
         const SizedBox(height: 12),
-        _exportTile(
-          Icons.table_chart_outlined,
-          'Таблица Excel',
-          'Операции, категории и итоги месяца',
-          'XLSX',
-        ),
-        _exportTile(
-          Icons.article_outlined,
-          'Документ Word',
-          'Сводка расходов в виде документа',
-          'DOCX',
-        ),
-        _exportTile(
-          Icons.picture_as_pdf_outlined,
-          'Документ PDF',
-          'Отчёт для просмотра и печати',
-          'PDF',
-        ),
-        const SizedBox(height: 10),
-        Text(
-          'Экспорт будет подключён на следующем этапе разработки.',
-          style: TextStyle(color: _muted, fontSize: 11, height: 1.5),
-        ),
+        if (_reportCategoryTotals.isEmpty)
+          _emptyState('Нет расходов за выбранный месяц')
+        else
+          ..._expenseCategories
+              .where((category) => _reportCategoryTotals.containsKey(category))
+              .map((category) {
+            final spent = _reportCategoryTotals[category]!;
+            final planned = _plannedCategoryBudgets[category] ?? 0;
+            final difference = planned - spent;
+
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _statCard(
+                category,
+                money(spent),
+                planned > 0
+                    ? 'Общий лимит: ${money(planned)} · ${difference >= 0 ? 'Остаток: ${money(difference)}' : 'Превышение: ${money(difference.abs())}'}'
+                    : 'Лимит не установлен',
+                _categoryIcon(category),
+              ),
+            );
+          }),
+        const SizedBox(height: 18),
       ],
     );
   }
@@ -3624,65 +4433,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     nameController.dispose();
   }
 
-  Widget _exportTile(
-    IconData icon,
-    String title,
-    String subtitle,
-    String format,
-  ) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 9),
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: _surface,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: _line),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: _gold.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: _gold, size: 20),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: _text,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: TextStyle(color: _muted, fontSize: 10),
-                ),
-              ],
-            ),
-          ),
-          Text(
-            format,
-            style: TextStyle(
-              color: _gold,
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _statCard(
     String title,
     String value,
@@ -3786,12 +4536,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _pageScrollController.dispose();
 
     _tokenRefreshSubscription?.cancel();
     _connectivitySubscription?.cancel();
 
     if (_operationsChannel != null) {
       Supabase.instance.client.removeChannel(_operationsChannel!);
+    }
+
+    if (_operationNotificationsChannel != null) {
+      Supabase.instance.client.removeChannel(_operationNotificationsChannel!);
     }
 
     super.dispose();

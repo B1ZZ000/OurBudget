@@ -1,6 +1,7 @@
 
-import { createClient } from "npm:@supabase/supabase-js@2";
-import { JWT } from "npm:google-auth-library@9";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "../../database.types.ts";
+import { JWT } from "google-auth-library";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -27,7 +28,7 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: "Method not allowed" }, 405);
   }
 
-  let admin: ReturnType<typeof createClient> | null = null;
+  let admin: SupabaseClient<Database> | null = null;
   let eventId: string | null = null;
 
   try {
@@ -67,7 +68,7 @@ Deno.serve(async (req) => {
       throw new Error("Supabase service key is missing");
     }
 
-    admin = createClient(supabaseUrl, serviceRoleKey, {
+    admin = createClient<Database>(supabaseUrl, serviceRoleKey, {
       auth: {
         persistSession: false,
         autoRefreshToken: false,
@@ -227,14 +228,20 @@ Deno.serve(async (req) => {
               "Content-Type": "application/json",
             },
             body: JSON.stringify({
-              message: {
-                fid: device.firebase_installation_id,
-                notification: {
-                  title,
-                  body,
-                },
-              },
-            }),
+  message: {
+    fid: device.firebase_installation_id,
+    notification: {
+      title,
+      body,
+    },
+    data: {
+      operation_id: event.operation_id,
+      household_id: event.household_id,
+      operation_type: event.operation_type,
+      action: event.action,
+    },
+  },
+}),
           },
         );
 
