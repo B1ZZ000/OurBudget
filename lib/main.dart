@@ -885,6 +885,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   double _plannedMonthlyBudget = 0;
   Map<String, double> _plannedCategoryBudgets = {};
   bool _isLoadingMonthlyBudget = false;
+  bool _isRefreshingMonthlyBudget = false;
+  bool _monthlyBudgetRefreshPending = false;
   String _reportOwnerFilter = 'Все';
 
   Future<void> _loadHouseholdProfiles() async {
@@ -933,14 +935,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _loadMonthlyBudget() async {
+  Future<void> _loadMonthlyBudget({bool showLoading = true}) async {
+    if (_isRefreshingMonthlyBudget) {
+      _monthlyBudgetRefreshPending = true;
+      return;
+    }
+
+    _isRefreshingMonthlyBudget = true;
+
     final selectedMonth = month;
     final monthDate = DateTime(
       selectedMonth.year,
       selectedMonth.month,
     ).toIso8601String().substring(0, 10);
 
-    if (mounted) {
+    if (showLoading && mounted) {
       setState(() {
         _isLoadingMonthlyBudget = true;
       });
@@ -996,12 +1005,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     } catch (error) {
       debugPrint('Ошибка загрузки месячного бюджета: $error');
     } finally {
-      if (mounted &&
+      if (showLoading &&
+          mounted &&
           month.year == selectedMonth.year &&
           month.month == selectedMonth.month) {
         setState(() {
           _isLoadingMonthlyBudget = false;
         });
+      }
+
+      _isRefreshingMonthlyBudget = false;
+
+      if (_monthlyBudgetRefreshPending && mounted) {
+        _monthlyBudgetRefreshPending = false;
+        _loadMonthlyBudget(showLoading: false);
       }
     }
   }
@@ -1205,7 +1222,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           schema: 'public',
           table: 'monthly_budgets',
           callback: (payload) {
-            _loadMonthlyBudget();
+            _loadMonthlyBudget(showLoading: false);
           },
         )
         .onPostgresChanges(
@@ -1213,7 +1230,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           schema: 'public',
           table: 'monthly_budget_categories',
           callback: (payload) {
-            _loadMonthlyBudget();
+            _loadMonthlyBudget(showLoading: false);
           },
         )
         .subscribe();
