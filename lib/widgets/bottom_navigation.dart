@@ -1,0 +1,77 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../theme/app_colors.dart';
+
+class BottomNavigation extends StatelessWidget {
+  const BottomNavigation({
+    super.key,
+    required this.selectedIndex,
+    required this.onItemSelected,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onItemSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final inactiveColor = Theme.of(context).colorScheme.onSurfaceVariant;
+
+    final destinations = [
+      (Icons.grid_view_outlined, Icons.grid_view, 'Главная'),
+      (Icons.receipt_long_outlined, Icons.receipt_long, 'Операции'),
+      (
+        Icons.account_balance_wallet_outlined,
+        Icons.account_balance_wallet,
+        'План',
+      ),
+      (Icons.insert_chart_outlined, Icons.insert_chart, 'Статистика'),
+      (Icons.description_outlined, Icons.description, 'Отчёты'),
+      (Icons.settings_outlined, Icons.settings, 'Настройки'),
+    ];
+
+    return SafeArea(
+      top: false,
+      child: Container(
+        height: 66,
+        color: AppColors.surface,
+        child: Row(
+          children: List.generate(destinations.length, (index) {
+            final selected = selectedIndex == index;
+            final destination = destinations[index];
+
+            return Expanded(
+              child: InkWell(
+                onTap: () => onItemSelected(index),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      selected ? destination.$2 : destination.$1,
+                      size: 22,
+                      color: selected ? AppColors.gold : inactiveColor,
+                    ),
+                    const SizedBox(height: 4),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Text(
+                        destination.$3,
+                        maxLines: 1,
+                        overflow: TextOverflow.clip,
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight:
+                              selected ? FontWeight.w600 : FontWeight.w400,
+                          color: selected ? AppColors.gold : inactiveColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+        ),
+      ),
+    );
+  }
+}

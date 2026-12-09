@@ -63,11 +63,11 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyDiblcGzkmI83I1vamHdkC7gWJIpw4vjL4',
-    appId: '1:688620977567:ios:1c4acecf1b851cce3691aa',
+    appId: '1:688620977567:ios:35e3f278dab48a9a3691aa',
     messagingSenderId: '688620977567',
     projectId: 'ourbudget-e2048',
     storageBucket: 'ourbudget-e2048.firebasestorage.app',
-    iosBundleId: 'com.example.ourbudget',
+    iosBundleId: 'ru.ourbudget.app',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
