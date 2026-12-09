@@ -55,17 +55,20 @@ class BottomNavigation extends StatelessWidget {
                         color: selected ? AppColors.gold : inactiveColor,
                       ),
                       const SizedBox(height: 4),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: Text(
-                          destination.$3,
-                          maxLines: 1,
-                          overflow: TextOverflow.clip,
-                          style: TextStyle(
-                            fontSize: isIOS ? 10 : 9,
-                            fontWeight:
-                                selected ? FontWeight.w600 : FontWeight.w400,
-                            color: selected ? AppColors.gold : inactiveColor,
+                      SizedBox(
+                        width: double.infinity,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            destination.$3,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              fontSize: isIOS ? 10 : 9,
+                              fontWeight:
+                                  selected ? FontWeight.w600 : FontWeight.w400,
+                              color: selected ? AppColors.gold : inactiveColor,
+                            ),
                           ),
                         ),
                       ),
