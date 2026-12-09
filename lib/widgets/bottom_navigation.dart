@@ -29,47 +29,52 @@ class BottomNavigation extends StatelessWidget {
       (Icons.settings_outlined, Icons.settings, 'Настройки'),
     ];
 
-    return SafeArea(
-      top: false,
-      child: Container(
-        height: 66,
-        color: AppColors.surface,
-        child: Row(
-          children: List.generate(destinations.length, (index) {
-            final selected = selectedIndex == index;
-            final destination = destinations[index];
+    final isIOS = Theme.of(context).platform == TargetPlatform.iOS;
 
-            return Expanded(
-              child: InkWell(
-                onTap: () => onItemSelected(index),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      selected ? destination.$2 : destination.$1,
-                      size: 22,
-                      color: selected ? AppColors.gold : inactiveColor,
-                    ),
-                    const SizedBox(height: 4),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      child: Text(
-                        destination.$3,
-                        maxLines: 1,
-                        overflow: TextOverflow.clip,
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight:
-                              selected ? FontWeight.w600 : FontWeight.w400,
-                          color: selected ? AppColors.gold : inactiveColor,
+    return Container(
+      color: AppColors.surface,
+      child: SafeArea(
+        top: false,
+        bottom: false,
+        child: SizedBox(
+          height: isIOS ? 72 : 66,
+          child: Row(
+            children: List.generate(destinations.length, (index) {
+              final selected = selectedIndex == index;
+              final destination = destinations[index];
+
+              return Expanded(
+                child: InkWell(
+                  onTap: () => onItemSelected(index),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        selected ? destination.$2 : destination.$1,
+                        size: isIOS ? 27 : 22,
+                        color: selected ? AppColors.gold : inactiveColor,
+                      ),
+                      const SizedBox(height: 4),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: Text(
+                          destination.$3,
+                          maxLines: 1,
+                          overflow: TextOverflow.clip,
+                          style: TextStyle(
+                            fontSize: isIOS ? 10 : 9,
+                            fontWeight:
+                                selected ? FontWeight.w600 : FontWeight.w400,
+                            color: selected ? AppColors.gold : inactiveColor,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            );
-          }),
+              );
+            }),
+          ),
         ),
       ),
     );
