@@ -18,7 +18,7 @@
         {
           "version": "0.1.0",
           "buildVersion": "1",
-          "date": "2026-12-10",
+          "date": "2026-12-10T00:00:00+03:00",
           "localizedDescription": "Первая версия OurBudget для iOS.",
           "downloadURL": "https://github.com/B1ZZ000/OurBudget/releases/download/v0.1.0/OurBudget.ipa",
           "size": 8580460,
