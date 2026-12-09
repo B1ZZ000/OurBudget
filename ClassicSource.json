@@ -16,6 +16,15 @@
       },
       "versions": [
         {
+  "version": "0.1.2",
+  "buildVersion": "3",
+  "date": "2026-12-10T00:00:00+03:00",
+  "localizedDescription": "Исправлено отображение подписей нижней панели навигации на iOS.",
+  "downloadURL": "https://github.com/B1ZZ000/OurBudget/releases/download/v0.1.2/OurBudget.ipa",
+  "size": 8580428,
+  "minOSVersion": "26.0"
+},
+        {
   "version": "0.1.1",
   "buildVersion": "2",
   "date": "2026-12-10T00:00:00+03:00",
