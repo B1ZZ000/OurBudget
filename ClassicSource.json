@@ -16,6 +16,15 @@
       },
       "versions": [
         {
+  "version": "0.1.1",
+  "buildVersion": "2",
+  "date": "2026-12-10T00:00:00+03:00",
+  "localizedDescription": "Обновлена нижняя панель навигации для iOS.",
+  "downloadURL": "https://github.com/B1ZZ000/OurBudget/releases/download/v0.1.1/OurBudget.ipa",
+  "size": 8580385,
+  "minOSVersion": "26.0"
+},
+        {
           "version": "0.1.0",
           "buildVersion": "1",
           "date": "2026-12-10T00:00:00+03:00",
