@@ -1,0 +1,30 @@
+
+{
+  "name": "OurBudget",
+  "subtitle": "Наш семейный бюджет",
+  "description": "Приложение для совместного управления семейным бюджетом.",
+  "apps": [
+    {
+      "name": "OurBudget",
+      "bundleIdentifier": "ru.ourbudget.app",
+      "developerName": "OurBudget",
+      "localizedDescription": "Совместное управление семейным бюджетом: доходы, расходы, статистика и отчёты.",
+      "iconURL": "https://raw.githubusercontent.com/B1ZZ000/OurBudget/main/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024%401x.png",
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "buildVersion": "1",
+          "date": "2026-12-10",
+          "localizedDescription": "Первая версия OurBudget для iOS.",
+          "downloadURL": "https://github.com/B1ZZ000/OurBudget/releases/download/v0.1.0/OurBudget.ipa",
+          "size": 8580460,
+          "minOSVersion": "26.0"
+        }
+      ]
+    }
+  ]
+}
