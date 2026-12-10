@@ -365,6 +365,11 @@ class CategoryBudgetDialog {
                     const SizedBox(height: 26),
                     Row(
                       children: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          child: const Text('Отмена'),
+                        ),
+                        const Spacer(),
                         if (editingCategory != null)
                           IconButton(
                             tooltip: 'Удалить лимит',
@@ -379,16 +384,10 @@ class CategoryBudgetDialog {
                               color: Colors.red,
                             ),
                           ),
-                        const Spacer(),
-                        TextButton(
-                          onPressed: () => Navigator.pop(dialogContext),
-                          child: const Text('Отмена'),
-                        ),
-                        const SizedBox(width: 8),
                         FilledButton(
                           style: FilledButton.styleFrom(
                             backgroundColor: AppColors.gold,
-                            foregroundColor: Colors.black,
+                            foregroundColor: AppColors.bg,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 20,
                               vertical: 13,

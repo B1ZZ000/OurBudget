@@ -213,12 +213,17 @@ class ProfileDialog {
                 ),
               ],
             ),
+            actionsAlignment: MainAxisAlignment.spaceBetween,
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
                 child: const Text('Отмена'),
               ),
-              ElevatedButton(
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.gold,
+                  foregroundColor: AppColors.bg,
+                ),
                 onPressed: () {
                   final name = nameController.text.trim();
 

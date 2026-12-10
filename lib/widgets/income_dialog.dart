@@ -136,6 +136,7 @@ class IncomeDialog {
                 ],
               ),
             ),
+            actionsAlignment: MainAxisAlignment.spaceBetween,
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),

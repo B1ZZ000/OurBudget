@@ -180,6 +180,7 @@ class TransferDialog {
                 ],
               ),
             ),
+            actionsAlignment: MainAxisAlignment.spaceBetween,
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),

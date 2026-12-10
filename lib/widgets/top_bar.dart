@@ -128,7 +128,8 @@ class TopBar extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               side: BorderSide(color: AppColors.line),
             ),
-            menuPadding: const EdgeInsets.symmetric(vertical: 6),
+            clipBehavior: Clip.antiAlias,
+            menuPadding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 220),
             onSelected: (value) async {
               if (value == 'logout') {
@@ -138,35 +139,66 @@ class TopBar extends StatelessWidget {
             itemBuilder: (context) => [
               PopupMenuItem<String>(
                 value: 'logout',
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE07A7A).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.logout_rounded,
-                        color: Color(0xFFE07A7A),
-                        size: 18,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    const Text(
-                      'Выйти из аккаунта',
-                      style: TextStyle(
-                        color: Color(0xFFE07A7A),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
+                height: 44,
+                padding: EdgeInsets.zero,
+                child: Builder(
+                  builder: (context) {
+                    var isHovered = false;
+
+                    return StatefulBuilder(
+                      builder: (context, setItemState) {
+                        return MouseRegion(
+                          cursor: SystemMouseCursors.basic,
+                          onEnter: (_) {
+                            setItemState(() => isHovered = true);
+                          },
+                          onExit: (_) {
+                            setItemState(() => isHovered = false);
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 120),
+                            height: 44,
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            decoration: BoxDecoration(
+                              color: isHovered
+                                  ? const Color(0xFFE07A7A)
+                                      .withValues(alpha: 0.08)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.zero,
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE07A7A)
+                                        .withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const Icon(
+                                    Icons.logout_rounded,
+                                    color: Color(0xFFE07A7A),
+                                    size: 18,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                const Text(
+                                  'Выйти из аккаунта',
+                                  style: TextStyle(
+                                    color: Color(0xFFE07A7A),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
                 ),
               ),
             ],

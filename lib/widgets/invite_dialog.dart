@@ -27,6 +27,7 @@ class InviteDialog {
             const Text('Код действует 24 часа и используется один раз.'),
           ],
         ),
+        actionsAlignment: MainAxisAlignment.spaceBetween,
         actions: [
           TextButton(
             onPressed: () async {
