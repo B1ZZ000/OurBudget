@@ -13,6 +13,8 @@ class OperationStorage {
 
   String get _incomesKey => 'ourbudget_incomes_$householdId';
 
+  String get _transfersKey => 'ourbudget_transfers_$householdId';
+
   String get _deletedOperationsKey =>
       'ourbudget_deleted_operations_$householdId';
 
@@ -121,6 +123,22 @@ class OperationStorage {
     }
   }
 
+  Future<List<Transfer>> loadTransfers() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(_transfersKey);
+
+    if (saved == null) return [];
+
+    try {
+      return (jsonDecode(saved) as List)
+          .map((item) => Transfer.fromJson(item as Map<String, dynamic>))
+          .toList();
+    } catch (error) {
+      debugPrint('Ошибка чтения локальных переводов: $error');
+      return [];
+    }
+  }
+
   Future<void> saveExpenses(List<Expense> expenses) async {
     final prefs = await SharedPreferences.getInstance();
 
@@ -136,6 +154,15 @@ class OperationStorage {
     await prefs.setString(
       _incomesKey,
       jsonEncode(incomes.map((income) => income.toJson()).toList()),
+    );
+  }
+
+  Future<void> saveTransfers(List<Transfer> transfers) async {
+    final prefs = await SharedPreferences.getInstance();
+
+    await prefs.setString(
+      _transfersKey,
+      jsonEncode(transfers.map((transfer) => transfer.toJson()).toList()),
     );
   }
 }

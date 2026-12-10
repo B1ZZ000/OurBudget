@@ -11,6 +11,7 @@ class OperationsPage extends StatelessWidget {
   final String operationFilter;
   final ValueChanged<String> onFilterChanged;
   final List<Widget> operations;
+  final int operationCount;
 
   const OperationsPage({
     super.key,
@@ -20,6 +21,7 @@ class OperationsPage extends StatelessWidget {
     required this.operationFilter,
     required this.onFilterChanged,
     required this.operations,
+    required this.operationCount,
   });
 
   String get _emptyMessage {
@@ -63,7 +65,7 @@ class OperationsPage extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text(
-          '${operations.length} операций за выбранный месяц',
+          '$operationCount операций за выбранный месяц',
           style: TextStyle(
             color: AppColors.muted,
             fontSize: 12,

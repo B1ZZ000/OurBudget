@@ -85,3 +85,52 @@ class Income {
         updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
       );
 }
+
+class Transfer {
+  Transfer({
+    String? id,
+    this.title = '',
+    required this.amount,
+    required this.fromOwner,
+    this.fromOwnerId,
+    required this.toOwner,
+    this.toOwnerId,
+    required this.date,
+    DateTime? updatedAt,
+  })  : id = id ?? const Uuid().v4(),
+        updatedAt = updatedAt ?? DateTime.now();
+
+  final String id;
+  final String title;
+  final double amount;
+  final String fromOwner;
+  final String? fromOwnerId;
+  final String toOwner;
+  final String? toOwnerId;
+  final DateTime date;
+  final DateTime updatedAt;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'amount': amount,
+        'fromOwner': fromOwner,
+        'fromOwnerId': fromOwnerId,
+        'toOwner': toOwner,
+        'toOwnerId': toOwnerId,
+        'date': date.toIso8601String(),
+        'updatedAt': updatedAt.toIso8601String(),
+      };
+
+  factory Transfer.fromJson(Map<String, dynamic> json) => Transfer(
+        id: json['id'] as String?,
+        title: json['title'] as String? ?? '',
+        amount: (json['amount'] as num).toDouble(),
+        fromOwner: json['fromOwner'] as String,
+        fromOwnerId: json['fromOwnerId'] as String?,
+        toOwner: json['toOwner'] as String,
+        toOwnerId: json['toOwnerId'] as String?,
+        date: DateTime.parse(json['date'] as String),
+        updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
+      );
+}

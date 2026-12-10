@@ -45,7 +45,12 @@ class StatisticsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final maxExpense = total == 0 ? 1.0 : total;
-    final maxIncome = incomeTotal == 0 ? 1.0 : incomeTotal;
+    final maxBalance = [
+      myIncome.abs(),
+      partnerIncome.abs(),
+    ].reduce((a, b) => a > b ? a : b);
+
+    final maxIncome = maxBalance == 0 ? 1.0 : maxBalance;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -79,7 +84,7 @@ class StatisticsPage extends StatelessWidget {
           Icons.account_balance_wallet_outlined,
         ),
         const SizedBox(height: 24),
-        _sectionHeading('Доходы по участникам'),
+        _sectionHeading('Баланс участников'),
         _comparisonBar(firstName, myIncome, maxIncome, AppColors.gold),
         const SizedBox(height: 12),
         _comparisonBar(secondName, partnerIncome, maxIncome, AppColors.green),
@@ -154,10 +159,12 @@ class StatisticsPage extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(20),
             child: LinearProgressIndicator(
-              value: (value / maxValue).clamp(0.0, 1.0),
+              value: (value.abs() / maxValue).clamp(0.0, 1.0),
               minHeight: 7,
               backgroundColor: AppColors.line,
-              valueColor: AlwaysStoppedAnimation<Color>(color),
+              valueColor: AlwaysStoppedAnimation<Color>(
+                value < 0 ? AppColors.red : color,
+              ),
             ),
           ),
         ],

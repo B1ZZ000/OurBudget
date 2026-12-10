@@ -20,7 +20,8 @@ class OperationRepository {
         .from('operations')
         .select(
           'id, type, title, category, amount, owner, owner_id, '
-          'operation_date, updated_at, deleted_at',
+          'operation_date, updated_at, deleted_at, '
+          'transfer_from_id, transfer_to_id',
         )
         .eq('household_id', householdId);
 
@@ -94,6 +95,8 @@ class OperationRepository {
     required double amount,
     required String owner,
     String? ownerId,
+    String? transferFromId,
+    String? transferToId,
     required DateTime date,
     required DateTime updatedAt,
   }) async {
@@ -120,6 +123,8 @@ class OperationRepository {
         amount: amount,
         owner: owner,
         ownerId: ownerId,
+        transferFromId: transferFromId,
+        transferToId: transferToId,
         date: date,
         updatedAt: updatedAt,
       );
@@ -140,11 +145,13 @@ class OperationRepository {
     required List<Map<String, dynamic>> rows,
     required List<Expense> loadedExpenses,
     required List<Income> loadedIncomes,
+    required List<Transfer> loadedTransfers,
     required Set<String> pendingOperations,
     required Map<String, String> deletedOperations,
   }) async {
     final mergedExpenses = <String, Expense>{};
     final mergedIncomes = <String, Income>{};
+    final mergedTransfers = <String, Transfer>{};
 
     for (final row in rows) {
       final rowId = row['id'] as String;
@@ -184,6 +191,19 @@ class OperationRepository {
           updatedAt: DateTime.tryParse(row['updated_at'] as String? ?? ''),
         );
         mergedIncomes[income.id] = income;
+      } else if (row['type'] == 'transfer') {
+        final transfer = Transfer(
+          id: row['id'] as String,
+          title: row['title'] as String? ?? '',
+          amount: (row['amount'] as num).toDouble(),
+          fromOwner: row['owner'] as String,
+          fromOwnerId: row['transfer_from_id'] as String?,
+          toOwner: '',
+          toOwnerId: row['transfer_to_id'] as String?,
+          date: date,
+          updatedAt: DateTime.tryParse(row['updated_at'] as String? ?? ''),
+        );
+        mergedTransfers[transfer.id] = transfer;
       }
     }
 
@@ -203,9 +223,18 @@ class OperationRepository {
       }
     }
 
+    for (final transfer in loadedTransfers) {
+      if (pendingOperations.contains(transfer.id) &&
+          !deletedOperations.containsKey(transfer.id) &&
+          !mergedTransfers.containsKey(transfer.id)) {
+        mergedTransfers[transfer.id] = transfer;
+      }
+    }
+
     return OperationMergeResult(
       expenses: mergedExpenses.values.toList(),
       incomes: mergedIncomes.values.toList(),
+      transfers: mergedTransfers.values.toList(),
       deletedOperations: deletedOperations,
     );
   }
@@ -215,10 +244,12 @@ class OperationMergeResult {
   OperationMergeResult({
     required this.expenses,
     required this.incomes,
+    required this.transfers,
     required this.deletedOperations,
   });
 
   final List<Expense> expenses;
   final List<Income> incomes;
+  final List<Transfer> transfers;
   final Map<String, String> deletedOperations;
 }

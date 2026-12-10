@@ -38,45 +38,48 @@ class BottomNavigation extends StatelessWidget {
         bottom: false,
         child: SizedBox(
           height: isIOS ? 72 : 66,
-          child: Row(
-            children: List.generate(destinations.length, (index) {
-              final selected = selectedIndex == index;
-              final destination = destinations[index];
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: isIOS ? 10 : 0),
+            child: Row(
+              children: List.generate(destinations.length, (index) {
+                final selected = selectedIndex == index;
+                final destination = destinations[index];
 
-              return Expanded(
-                child: InkWell(
-                  onTap: () => onItemSelected(index),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        selected ? destination.$2 : destination.$1,
-                        size: isIOS ? 27 : 22,
-                        color: selected ? AppColors.gold : inactiveColor,
-                      ),
-                      const SizedBox(height: 4),
-                      SizedBox(
-                        width: double.infinity,
-                        child: Text(
-                          destination.$3,
-                          maxLines: 1,
-                          softWrap: false,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: 'Roboto',
-                            fontSize: 9,
-                            letterSpacing: -0.3,
-                            fontWeight:
-                                selected ? FontWeight.w600 : FontWeight.w400,
-                            color: selected ? AppColors.gold : inactiveColor,
+                return Expanded(
+                  child: InkWell(
+                    onTap: () => onItemSelected(index),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          selected ? destination.$2 : destination.$1,
+                          size: isIOS ? 27 : 22,
+                          color: selected ? AppColors.gold : inactiveColor,
+                        ),
+                        const SizedBox(height: 4),
+                        SizedBox(
+                          width: double.infinity,
+                          child: Text(
+                            destination.$3,
+                            maxLines: 1,
+                            softWrap: false,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'Roboto',
+                              fontSize: 9,
+                              letterSpacing: -0.3,
+                              fontWeight:
+                                  selected ? FontWeight.w600 : FontWeight.w400,
+                              color: selected ? AppColors.gold : inactiveColor,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              );
-            }),
+                );
+              }),
+            ),
           ),
         ),
       ),

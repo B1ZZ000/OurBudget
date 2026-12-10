@@ -112,7 +112,9 @@ CREATE OR REPLACE FUNCTION public.save_household_operation(
     p_owner text,
     p_owner_id uuid,
     p_operation_date date,
-    p_updated_at timestamp with time zone
+    p_updated_at timestamp with time zone,
+    p_transfer_from_id uuid DEFAULT NULL,
+    p_transfer_to_id uuid DEFAULT NULL
 )
 RETURNS operations
 LANGUAGE plpgsql
@@ -132,7 +134,9 @@ BEGIN
         owner,
         owner_id,
         operation_date,
-        updated_at
+        updated_at,
+        transfer_from_id,
+        transfer_to_id
     )
     VALUES (
         p_id,
@@ -145,7 +149,9 @@ BEGIN
         p_owner,
         p_owner_id,
         p_operation_date,
-        p_updated_at
+        p_updated_at,
+        p_transfer_from_id,
+        p_transfer_to_id
     )
     ON CONFLICT (id)
     DO UPDATE SET
@@ -156,7 +162,9 @@ BEGIN
         owner = EXCLUDED.owner,
         owner_id = EXCLUDED.owner_id,
         operation_date = EXCLUDED.operation_date,
-        updated_at = EXCLUDED.updated_at
+        updated_at = EXCLUDED.updated_at,
+        transfer_from_id = EXCLUDED.transfer_from_id,
+        transfer_to_id = EXCLUDED.transfer_to_id
     WHERE operations.household_id = EXCLUDED.household_id
       AND operations.deleted_at IS NULL
       AND operations.updated_at < EXCLUDED.updated_at

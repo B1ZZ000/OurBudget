@@ -11,6 +11,8 @@ class OperationSyncService {
     required double amount,
     required String owner,
     String? ownerId,
+    String? transferFromId,
+    String? transferToId,
     required DateTime date,
     required DateTime updatedAt,
   }) {
@@ -24,6 +26,8 @@ class OperationSyncService {
       'amount': amount,
       'owner': owner,
       if (ownerId != null) 'owner_id': ownerId,
+      if (transferFromId != null) 'transfer_from_id': transferFromId,
+      if (transferToId != null) 'transfer_to_id': transferToId,
       'operation_date': date.toIso8601String().split('T').first,
       'updated_at': updatedAt.toUtc().toIso8601String(),
     };
@@ -46,6 +50,8 @@ class OperationSyncService {
         'p_owner_id': row['owner_id'],
         'p_operation_date': row['operation_date'],
         'p_updated_at': row['updated_at'],
+        'p_transfer_from_id': row['transfer_from_id'],
+        'p_transfer_to_id': row['transfer_to_id'],
       },
     );
   }

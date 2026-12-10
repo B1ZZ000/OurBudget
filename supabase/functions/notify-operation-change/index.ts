@@ -166,9 +166,10 @@ Deno.serve(async (req) => {
     };
 
     const typeLabels: Record<string, string> = {
-      expense: "расход",
-      income: "доход",
-    };
+  expense: "расход",
+  income: "доход",
+  transfer: "перевод",
+};
 
     const actionLabel = actionLabels[event.action];
     const typeLabel = typeLabels[event.operation_type];

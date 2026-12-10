@@ -18,6 +18,8 @@ import 'widgets/expense_tile.dart';
 import 'widgets/income_tile.dart';
 import 'widgets/expense_dialog.dart';
 import 'widgets/income_dialog.dart';
+import 'widgets/transfer_dialog.dart';
+import 'widgets/transfer_tile.dart';
 import 'widgets/side_navigation.dart';
 import 'widgets/bottom_navigation.dart';
 import 'widgets/top_bar.dart';
@@ -435,7 +437,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final action = data['action'];
 
     if (operationId == null ||
-        (operationType != 'expense' && operationType != 'income')) {
+        (operationType != 'expense' &&
+            operationType != 'income' &&
+            operationType != 'transfer')) {
       debugPrint('В уведомлении отсутствуют корректные данные операции');
       return;
     }
@@ -457,10 +461,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           break;
         }
       }
-    } else {
+    } else if (operationType == 'income') {
       for (final income in incomes) {
         if (income.id == operationId) {
           operationDate = income.date;
+          break;
+        }
+      }
+    } else {
+      for (final transfer in transfers) {
+        if (transfer.id == operationId) {
+          operationDate = transfer.date;
           break;
         }
       }
@@ -468,7 +479,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
     setState(() {
       tab = 1;
-      operationFilter = operationType == 'expense' ? 'Расходы' : 'Доходы';
+      operationFilter = operationType == 'expense'
+          ? 'Расходы'
+          : operationType == 'income'
+              ? 'Доходы'
+              : 'Все';
 
       if (operationDate != null) {
         month = DateTime(operationDate.year, operationDate.month);
@@ -676,11 +691,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Future<void> _syncPendingOperations(
     List<Expense> loadedExpenses,
     List<Income> loadedIncomes,
+    List<Transfer> loadedTransfers,
     Map<String, String> deletedOperations,
   ) async {
     await _operationQueueSyncService.syncPendingOperations(
       loadedExpenses: loadedExpenses,
       loadedIncomes: loadedIncomes,
+      loadedTransfers: loadedTransfers,
       deletedOperations: deletedOperations,
     );
   }
@@ -700,6 +717,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     try {
       List<Expense> loadedExpenses = await _operationStorage.loadExpenses();
       List<Income> loadedIncomes = await _operationStorage.loadIncomes();
+      List<Transfer> loadedTransfers = await _operationStorage.loadTransfers();
 
       // Обновляем имена владельцев в локальном кэше по ownerId.
       loadedExpenses = loadedExpenses.map((expense) {
@@ -720,20 +738,26 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         );
       }).toList();
 
-      loadedIncomes = loadedIncomes.map((income) {
-        final actualName = participantName(
-          income.ownerId,
-          income.owner,
+      loadedTransfers = loadedTransfers.map((transfer) {
+        final actualFromName = participantName(
+          transfer.fromOwnerId,
+          transfer.fromOwner,
+        );
+        final actualToName = participantName(
+          transfer.toOwnerId,
+          transfer.toOwner,
         );
 
-        return Income(
-          id: income.id,
-          title: income.title,
-          amount: income.amount,
-          owner: actualName,
-          ownerId: income.ownerId,
-          date: income.date,
-          updatedAt: income.updatedAt,
+        return Transfer(
+          id: transfer.id,
+          title: transfer.title,
+          amount: transfer.amount,
+          fromOwner: actualFromName,
+          fromOwnerId: transfer.fromOwnerId,
+          toOwner: actualToName,
+          toOwnerId: transfer.toOwnerId,
+          date: transfer.date,
+          updatedAt: transfer.updatedAt,
         );
       }).toList();
 
@@ -748,6 +772,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         incomes
           ..clear()
           ..addAll(loadedIncomes);
+
+        transfers
+          ..clear()
+          ..addAll(loadedTransfers);
       });
 
       try {
@@ -756,6 +784,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         await _syncPendingOperations(
           loadedExpenses,
           loadedIncomes,
+          loadedTransfers,
           deletedOperations,
         );
 
@@ -772,6 +801,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           rows: rows,
           loadedExpenses: loadedExpenses,
           loadedIncomes: loadedIncomes,
+          loadedTransfers: loadedTransfers,
           pendingOperations: pendingOperations,
           deletedOperations: deletedOperations,
         );
@@ -780,12 +810,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
         loadedExpenses = mergeResult.expenses;
         loadedIncomes = mergeResult.incomes;
+        loadedTransfers = mergeResult.transfers;
       } catch (error) {
         debugPrint('Ошибка синхронизации с Supabase: $error');
       }
 
       await _operationStorage.saveExpenses(loadedExpenses);
       await _operationStorage.saveIncomes(loadedIncomes);
+      await _operationStorage.saveTransfers(loadedTransfers);
 
       if (!mounted) return;
 
@@ -797,6 +829,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         incomes
           ..clear()
           ..addAll(loadedIncomes);
+
+        transfers
+          ..clear()
+          ..addAll(loadedTransfers);
       });
     } finally {
       _isLoadingOperations = false;
@@ -852,6 +888,30 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _saveTransfers({Transfer? changedTransfer}) async {
+    await _operationStorage.saveTransfers(transfers);
+
+    if (changedTransfer == null) return;
+
+    final saved = await _operationRepository.saveOperation(
+      id: changedTransfer.id,
+      type: 'transfer',
+      title: changedTransfer.title,
+      category: null,
+      amount: changedTransfer.amount,
+      owner: changedTransfer.fromOwner,
+      ownerId: changedTransfer.fromOwnerId,
+      transferFromId: changedTransfer.fromOwnerId,
+      transferToId: changedTransfer.toOwnerId,
+      date: changedTransfer.date,
+      updatedAt: changedTransfer.updatedAt,
+    );
+
+    if (saved) {
+      await _loadOperations();
+    }
+  }
+
   DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
   int tab = 0;
   String operationFilter = 'Все';
@@ -862,6 +922,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   final List<Expense> expenses = [];
   final List<Income> incomes = [];
+  final List<Transfer> transfers = [];
 
   static final _monthNames = [
     'Январь',
@@ -961,6 +1022,35 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
       await _saveIncomes(changedIncome: result);
     }
+  }
+
+  Future<void> addTransfer({Transfer? editingTransfer}) async {
+    final result = await TransferDialog.show(
+      context: context,
+      editingTransfer: editingTransfer,
+      householdProfiles: householdProfiles,
+      currentUserId: Supabase.instance.client.auth.currentUser?.id,
+      dateLabel: dateLabel,
+    );
+
+    if (result != null && mounted) {
+      setState(() {
+        final index =
+            editingTransfer == null ? -1 : transfers.indexOf(editingTransfer);
+
+        if (index >= 0) {
+          transfers[index] = result;
+        } else {
+          transfers.insert(0, result);
+        }
+      });
+
+      await _saveTransfers(changedTransfer: result);
+    }
+  }
+
+  Future<void> editTransfer(Transfer transfer) async {
+    await addTransfer(editingTransfer: transfer);
   }
 
   @override
@@ -1063,6 +1153,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                     onTap: () {
                                       Navigator.pop(context);
                                       addIncome();
+                                    },
+                                  ),
+                                  ListTile(
+                                    leading: Icon(
+                                      Icons.swap_horiz_rounded,
+                                      color: _gold,
+                                    ),
+                                    title: Text(
+                                      'Добавить перевод',
+                                      style: TextStyle(color: _text),
+                                    ),
+                                    onTap: () {
+                                      Navigator.pop(context);
+                                      addTransfer();
                                     },
                                   ),
                                 ],
@@ -1251,6 +1355,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> deleteTransfer(Transfer transfer) async {
+    await _confirmDeleteOperation(
+      id: transfer.id,
+      title: 'Удалить перевод?',
+      onDeleted: () async {
+        setState(() {
+          transfers.remove(transfer);
+        });
+
+        await _saveTransfers();
+      },
+    );
+  }
+
   String participantName(String? id, String fallback) {
     if (id == null) return fallback;
 
@@ -1264,54 +1382,186 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Widget _operationsPage() {
-    final operations = <MapEntry<DateTime, Widget>>[];
+    final expensesByDay = <DateTime, List<Expense>>{};
+    final incomesByDay = <DateTime, List<Income>>{};
+    final transfersByDay = <DateTime, List<Transfer>>{};
 
     if (operationFilter != 'Доходы') {
       for (final expense in visibleExpenses) {
-        operations.add(
-          MapEntry(
-            expense.date,
-            ExpenseTile(
-              expense: expense,
-              isHighlighted: _highlightedOperationId == expense.id &&
-                  _highlightedOperationType == 'expense',
-              highlightedKey: _highlightedOperationKey,
-              participant: participantName(expense.ownerId, expense.owner),
-              date: dateLabel(expense.date),
-              amount: money(expense.amount),
-              icon: categoryIcon(expense.category),
-              onEdit: () => editExpense(expense),
-              onDelete: () => deleteExpense(expense),
-            ),
-          ),
+        final day = DateTime(
+          expense.date.year,
+          expense.date.month,
+          expense.date.day,
         );
+
+        expensesByDay.putIfAbsent(day, () => []).add(expense);
       }
     }
 
     if (operationFilter != 'Расходы') {
       for (final income in visibleIncomes) {
-        operations.add(
-          MapEntry(
-            income.date,
-            IncomeTile(
-              income: income,
-              isHighlighted: _highlightedOperationId == income.id &&
-                  _highlightedOperationType == 'income',
-              highlightedKey: _highlightedOperationKey,
-              participant: participantName(income.ownerId, income.owner),
-              date: dateLabel(income.date),
-              amount: money(income.amount),
-              onEdit: () => addIncome(editingIncome: income),
-              onDelete: () => deleteIncome(income),
-            ),
-          ),
+        final day = DateTime(
+          income.date.year,
+          income.date.month,
+          income.date.day,
         );
+
+        incomesByDay.putIfAbsent(day, () => []).add(income);
       }
     }
 
-    operations.sort(
-      (a, b) => b.key.compareTo(a.key),
-    );
+    if (operationFilter == 'Все') {
+      for (final transfer in transfers) {
+        final day = DateTime(
+          transfer.date.year,
+          transfer.date.month,
+          transfer.date.day,
+        );
+
+        transfersByDay.putIfAbsent(day, () => []).add(transfer);
+      }
+    }
+
+    final days = {
+      ...expensesByDay.keys,
+      ...incomesByDay.keys,
+      ...transfersByDay.keys,
+    }.toList()
+      ..sort((a, b) => b.compareTo(a));
+
+    final operations = <Widget>[];
+
+    for (final day in days) {
+      final dayExpenses = [...(expensesByDay[day] ?? [])]
+        ..sort((a, b) => b.amount.compareTo(a.amount));
+
+      final dayIncomes = [...(incomesByDay[day] ?? [])]
+        ..sort((a, b) => b.amount.compareTo(a.amount));
+
+      final dayOperations = <Widget>[];
+
+      for (final expense in dayExpenses) {
+        dayOperations.add(
+          ExpenseTile(
+            expense: expense,
+            isGrouped: true,
+            isHighlighted: _highlightedOperationId == expense.id &&
+                _highlightedOperationType == 'expense',
+            highlightedKey: _highlightedOperationKey,
+            participant: participantName(expense.ownerId, expense.owner),
+            date: dateLabel(expense.date),
+            amount: money(expense.amount),
+            icon: categoryIcon(expense.category),
+            onEdit: () => editExpense(expense),
+            onDelete: () => deleteExpense(expense),
+          ),
+        );
+      }
+
+      for (final income in dayIncomes) {
+        dayOperations.add(
+          IncomeTile(
+            income: income,
+            isGrouped: true,
+            isHighlighted: _highlightedOperationId == income.id &&
+                _highlightedOperationType == 'income',
+            highlightedKey: _highlightedOperationKey,
+            participant: participantName(income.ownerId, income.owner),
+            date: dateLabel(income.date),
+            amount: money(income.amount),
+            onEdit: () => addIncome(editingIncome: income),
+            onDelete: () => deleteIncome(income),
+          ),
+        );
+      }
+
+      final dayTransfers = [...(transfersByDay[day] ?? [])]
+        ..sort((a, b) => b.amount.compareTo(a.amount));
+
+      for (final transfer in dayTransfers) {
+        dayOperations.add(
+          TransferTile(
+            transfer: transfer,
+            isGrouped: true,
+            isHighlighted: _highlightedOperationId == transfer.id &&
+                _highlightedOperationType == 'transfer',
+            highlightedKey: _highlightedOperationKey,
+            fromParticipant: participantName(
+              transfer.fromOwnerId,
+              transfer.fromOwner,
+            ),
+            toParticipant: participantName(
+              transfer.toOwnerId,
+              transfer.toOwner,
+            ),
+            date: dateLabel(transfer.date),
+            amount: money(transfer.amount),
+            onEdit: () => editTransfer(transfer),
+            onDelete: () => deleteTransfer(transfer),
+          ),
+        );
+      }
+
+      final separatedDayOperations = <Widget>[];
+
+      for (var i = 0; i < dayOperations.length; i++) {
+        separatedDayOperations.add(dayOperations[i]);
+
+        if (i < dayOperations.length - 1) {
+          separatedDayOperations.add(
+            Container(
+              height: 1,
+              margin: const EdgeInsets.symmetric(horizontal: 13),
+              color: AppColors.line.withValues(alpha: 0.55),
+            ),
+          );
+        }
+      }
+
+      operations.add(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 8),
+              child: Text(
+                dateLabel(day),
+                style: TextStyle(
+                  color: AppColors.text,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Container(
+              decoration: BoxDecoration(
+                color: AppColors.surface2,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.line),
+              ),
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                children: separatedDayOperations,
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+        ),
+      );
+    }
+
+    final operationCount = expensesByDay.values.fold<int>(
+          0,
+          (total, list) => total + list.length,
+        ) +
+        incomesByDay.values.fold<int>(
+          0,
+          (total, list) => total + list.length,
+        ) +
+        transfersByDay.values.fold<int>(
+          0,
+          (total, list) => total + list.length,
+        );
 
     return OperationsPage(
       monthLabel: monthLabel,
@@ -1323,7 +1573,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           operationFilter = label;
         });
       },
-      operations: operations.map((operation) => operation.value).toList(),
+      operations: operations,
+      operationCount: operationCount,
     );
   }
 
@@ -1494,6 +1745,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget _statisticsPage() {
     final currentExpenses = visibleExpenses;
     final currentIncomes = visibleIncomes;
+    final currentTransfers =
+        _statisticsService.visibleTransfers(transfers, month);
 
     final firstProfile =
         householdProfiles.isNotEmpty ? householdProfiles[0] : null;
@@ -1516,16 +1769,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
     final myIncome = firstProfile == null
         ? 0.0
-        : _statisticsService.incomeByOwner(
-            currentIncomes,
-            firstProfile['user_id'] as String?,
+        : _statisticsService.balanceByOwner(
+            incomes: currentIncomes,
+            transfers: currentTransfers,
+            ownerId: firstProfile['user_id'] as String?,
           );
 
     final partnerIncome = secondProfile == null
         ? 0.0
-        : _statisticsService.incomeByOwner(
-            currentIncomes,
-            secondProfile['user_id'] as String?,
+        : _statisticsService.balanceByOwner(
+            incomes: currentIncomes,
+            transfers: currentTransfers,
+            ownerId: secondProfile['user_id'] as String?,
           );
 
     final currentTotal = _statisticsService.totalExpenses(currentExpenses);

@@ -19,6 +19,7 @@ class OperationQueueSyncService {
   Future<void> syncPendingOperations({
     required List<Expense> loadedExpenses,
     required List<Income> loadedIncomes,
+    required List<Transfer> loadedTransfers,
     required Map<String, String> deletedOperations,
   }) async {
     final pendingOperations = await storage.loadPendingOperations();
@@ -72,6 +73,31 @@ class OperationQueueSyncService {
             ownerId: item.ownerId,
             date: item.date,
             updatedAt: item.updatedAt,
+          ));
+
+          pendingOperations.remove(id);
+          continue;
+        }
+
+        final transfer = loadedTransfers.where((item) => item.id == id);
+
+        if (transfer.isNotEmpty) {
+          final item = transfer.first;
+
+          await syncService.upsertOperation(syncService.operationToRow(
+            householdId: householdId,
+            userId: Supabase.instance.client.auth.currentUser!.id,
+            id: item.id,
+            type: 'transfer',
+            title: item.title,
+            category: null,
+            amount: item.amount,
+            owner: item.fromOwner,
+            ownerId: item.fromOwnerId,
+            date: item.date,
+            updatedAt: item.updatedAt,
+            transferFromId: item.fromOwnerId,
+            transferToId: item.toOwnerId,
           ));
 
           pendingOperations.remove(id);
