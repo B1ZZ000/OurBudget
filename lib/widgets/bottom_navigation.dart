@@ -57,18 +57,18 @@ class BottomNavigation extends StatelessWidget {
                       const SizedBox(height: 4),
                       SizedBox(
                         width: double.infinity,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            destination.$3,
-                            maxLines: 1,
-                            softWrap: false,
-                            style: TextStyle(
-                              fontSize: isIOS ? 10 : 9,
-                              fontWeight:
-                                  selected ? FontWeight.w600 : FontWeight.w400,
-                              color: selected ? AppColors.gold : inactiveColor,
-                            ),
+                        child: Text(
+                          destination.$3,
+                          maxLines: 1,
+                          softWrap: false,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'Roboto',
+                            fontSize: 9,
+                            letterSpacing: -0.3,
+                            fontWeight:
+                                selected ? FontWeight.w600 : FontWeight.w400,
+                            color: selected ? AppColors.gold : inactiveColor,
                           ),
                         ),
                       ),
